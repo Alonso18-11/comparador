@@ -1,0 +1,24 @@
+name: "Base contra otros nombres"
+left:
+  path: "src/test/resources/csv/base.csv"
+  delimiter: ","
+  encoding: "UTF-8"
+  header: true
+right:
+  path: "src/test/resources/csv/other-names.csv"
+  delimiter: ","
+  encoding: "UTF-8"
+  header: true
+key:
+  left: ["DNI"]
+  right: ["DOCUMENTO"]
+compare:
+  - left: "MONTO"
+    right: "CUOTA"
+    type: amount
+    tolerance: 0.05
+totals:
+  left: "MONTO"
+  right: "CUOTA"
+report:
+  path: "reports/"

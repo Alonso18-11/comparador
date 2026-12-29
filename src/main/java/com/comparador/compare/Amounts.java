@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /** Reads amounts. Always BigDecimal: double cannot represent values such as 0.01 exactly. */
-final class Amounts {
+public final class Amounts {
 
     /** Digits with an optional decimal point. Commas and scientific notation are rejected, not guessed. */
     private static final Pattern FORMAT = Pattern.compile("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)");
@@ -14,7 +14,7 @@ final class Amounts {
     }
 
     /** Empty result if the text is not a valid amount. */
-    static Optional<BigDecimal> parse(String text) {
+    public static Optional<BigDecimal> parse(String text) {
         return FORMAT.matcher(text).matches() ? Optional.of(new BigDecimal(text)) : Optional.empty();
     }
 
