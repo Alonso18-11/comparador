@@ -1,0 +1,26 @@
+# Datos inventados. Ejecutar desde la carpeta del proyecto:
+#   java -jar target/comparador.jar examples/example.yml
+name: "Nuevo contra original"
+left:
+  path: "examples/left.csv"
+  delimiter: ","
+  encoding: "UTF-8"
+  header: true
+right:
+  path: "examples/right.csv"
+  delimiter: ","
+  encoding: "UTF-8"
+  header: true
+key:                      # una o más columnas que identifican el registro
+  left: ["DNI"]
+  right: ["DNI"]
+compare:                  # columnas a comparar, emparejadas por posición
+  - left: "MONTO"
+    right: "MONTO"
+    type: amount          # amount | text
+    tolerance: 0.01       # solo para amount
+totals:                   # columnas de monto que se suman en cada lado
+  left: "MONTO"
+  right: "MONTO"
+report:
+  path: "reports/"

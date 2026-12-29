@@ -4,8 +4,8 @@ Herramienta de línea de comandos que compara dos archivos CSV e indica si **CUA
 
 Automatiza una tarea común de QA: confirmar que un archivo nuevo coincide con el original, o que un archivo no cambió después de un pase a producción.
 
-> **Estado:** ya se puede compilar y ejecutar. Faltan los datos de ejemplo.
-> El comportamiento completo está en [docs/SPEC.md](docs/SPEC.md).
+> **Estado:** etapa 1 completa (CSV contra CSV).
+> El comportamiento detallado está en [docs/SPEC.md](docs/SPEC.md).
 
 ## Qué detecta
 
@@ -36,6 +36,45 @@ java -jar target/comparador.jar mi-config.yml
 ```
 
 Las rutas relativas parten de la carpeta donde se ejecuta el comando.
+
+## Ejemplo
+
+La carpeta `examples/` trae dos archivos inventados. El derecho tiene a propósito un registro de menos, uno de más y un monto con dos dígitos invertidos:
+
+```
+java -jar target/comparador.jar examples/example.yml
+```
+
+```
+Comparación: Nuevo contra original
+Fecha:       28/12/2026 20:33:32
+Izquierda:   examples\left.csv
+Derecha:     examples\right.csv
+
+                              Izquierda            Derecha
+Registros                            15                 15
+Suma de montos                 10653.64           10136.89
+Solo en este lado                     1                  1
+Claves duplicadas                     0                  0
+Claves vacías                         0                  0
+Montos inválidos                      0                  0
+
+Claves comparadas                    14
+Diferencias                           1
+
+Resultado: NO CUADRA
+```
+
+El detalle guardado en `reports/`:
+
+```
+tipo,clave,fila,columna,valor_izquierdo,valor_derecho
+Solo en izquierda,33218840,12,,,
+Solo en derecha,02468135,16,,,
+Diferencia,31860427,,MONTO,974.27,947.27
+```
+
+Los dos archivos tienen 15 registros: contar filas no habría bastado para encontrar el problema. En cambio, `736.2` contra `736.20` y los espacios sobrantes no se reportan, porque no son diferencias reales.
 
 ## Configuración
 
