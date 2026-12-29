@@ -32,7 +32,7 @@ public class CsvReader {
         List<String> columns = source.header()
                 ? rows.remove(0).values()
                 : positions(rows.get(0).values().size());
-        return new CsvTable(columns, alignToColumns(rows, columns.size(), source.path()));
+        return new CsvTable(source.path(), columns, alignToColumns(rows, columns.size(), source.path()));
     }
 
     private void requireFile(Path path) {
