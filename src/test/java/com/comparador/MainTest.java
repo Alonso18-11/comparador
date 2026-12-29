@@ -108,6 +108,21 @@ class MainTest {
     }
 
     @Test
+    @DisplayName("SPEC 14: a semicolon delimiter set in the YAML is used for that file only")
+    void usesSemicolonDelimiterFromConfig() throws IOException {
+        write("left.csv", BASE.replace(',', ';'));
+        write("right.csv", BASE);
+        String config = config().replace("left.csv\"", "left.csv\"\n  delimiter: \";\"");
+
+        int exitCode = run(write("config.yml", config).toString());
+
+        assertEquals("", text(err));
+        assertEquals(0, exitCode);
+        assertTrue(summary().matches("(?s).*Registros +3 +3\\R.*"), summary());
+        assertTrue(summary().matches("(?s).*Suma de montos +1587\\.52 +1587\\.52\\R.*"), summary());
+    }
+
+    @Test
     @DisplayName("SPEC 11: a missing column exits with 2")
     void missingColumnExitsWithTwo() throws IOException {
         assertEquals(2, compare(BASE, BASE.replace("MONTO", "CUOTA")));
