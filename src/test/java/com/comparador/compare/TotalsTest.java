@@ -72,6 +72,16 @@ class TotalsTest {
     }
 
     @Test
+    @DisplayName("SPEC 17: a totals difference equal to the tolerance is accepted, a larger one is not")
+    void acceptsTotalsDifferenceEqualToTolerance() {
+        KeyIndex left = rows(List.of("1", "10.00"));
+        KeyIndex right = rows(List.of("1", "10.01"));
+
+        assertTrue(compare(left, right, amount("0.01")).totals().match());
+        assertFalse(compare(left, right, amount("0.009")).totals().match());
+    }
+
+    @Test
     void includesDuplicateAndEmptyKeysButNotEmptyRows() {
         KeyIndex index = rows(List.of("1", "10.00"), List.of("1", "5.00"), List.of("", "2.50"),
                 List.of("", ""), List.of("2", ""));

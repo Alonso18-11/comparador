@@ -110,7 +110,7 @@ Si ninguno de los dos archivos tiene registros, no hay nada que comparar: es un 
 | 14 | Archivos con separador `;` configurado | Se leen bien |
 | 15 | Filas vacías al final | Se ignoran |
 | 16 | Totales: cantidad y suma correctas en el resumen | Coinciden con lo calculado a mano |
-| 17 | Diferencia exactamente igual a la tolerancia (`100.00` contra `100.01`) | Iguales |
+| 17 | Diferencia exactamente igual a la tolerancia (`100.00` contra `100.01`), en un registro o en los totales | Iguales |
 | 18 | Diferencias dentro de la tolerancia cuya suma la supera | NO CUADRA, sin diferencias listadas y con una nota que lo explica |
 | 19 | Los dos archivos sin registros (solo cabecera) | Error claro, código de salida 2 |
 | 20 | Clave vacía en un archivo | NO CUADRA, se reporta como error de datos con su fila |
