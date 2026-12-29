@@ -1,0 +1,133 @@
+# SPEC — Comparador de datos para QA
+
+## 1. Problema
+
+En QA comparo a mano dos fuentes de datos para confirmar que cuadran:
+
+- Un archivo nuevo contra el original del que sale (ejemplo: `NUEVO.CSV` contra `ORIGINAL.CSV`, ambos con DNI y monto de cuota).
+- El mismo archivo antes y después de un pase a producción, para confirmar que no cambió (regresión).
+- Un reporte contra el resultado de una query (etapa 2).
+
+Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archivo y es fácil equivocarse.
+
+## 2. Alcance por etapas
+
+| Etapa | Qué incluye | Estado |
+|---|---|---|
+| 1 | CSV contra CSV, por línea de comandos, con reporte | **Hacer ahora** |
+| 2 | CSV contra resultado de una query por JDBC (base local de práctica) | Después; no empezar sin que lo pida |
+| 3 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
+
+## 3. Etapa 1 — Comportamiento
+
+### 3.1 Entrada
+
+Un archivo de configuración YAML, por ejemplo `examples/example.yml`:
+
+```yaml
+name: "Nuevo contra original"
+left:
+  path: "examples/left.csv"
+  delimiter: ","
+  encoding: "UTF-8"
+  header: true
+right:
+  path: "examples/right.csv"
+  delimiter: ","
+  encoding: "UTF-8"
+  header: true
+key:                      # una o más columnas que identifican el registro
+  left: ["DNI"]
+  right: ["DNI"]
+compare:                  # columnas a comparar, emparejadas por posición
+  - left: "MONTO"
+    right: "MONTO"
+    type: amount          # amount | text
+    tolerance: 0.01       # solo para amount
+totals:                   # columnas de monto que se suman en cada lado
+  left: "MONTO"
+  right: "MONTO"
+report:
+  path: "reports/"
+```
+
+Ejecución: `java -jar comparador.jar examples/example.yml`
+
+Las columnas de los dos archivos pueden tener nombres distintos. Por eso la configuración dice cuál corresponde a cuál.
+
+### 3.2 Lo que debe detectar
+
+1. **Solo en izquierda:** claves que están en el archivo izquierdo y no en el derecho.
+2. **Solo en derecha:** al revés.
+3. **Diferencias:** claves en ambos lados con algún valor distinto, indicando la columna, el valor izquierdo y el valor derecho.
+4. **Claves duplicadas** dentro de un mismo archivo. Es un error de datos: se reporta y no se compara esa clave.
+5. **Totales:** cantidad de registros y suma de la columna de montos de cada lado.
+
+### 3.3 Salida
+
+- En consola: un resumen corto y el resultado final, **`CUADRA`** o **`NO CUADRA`**.
+- Un archivo `reports/<name>_<AAAAMMDD_HHMMSS>.csv` con el detalle de las diferencias (tipo, clave, columna, valor izquierdo, valor derecho).
+- Un archivo `reports/<name>_<AAAAMMDD_HHMMSS>.txt` con el resumen, listo para adjuntar como evidencia.
+- Código de salida del proceso: `0` si cuadra, `1` si no cuadra, `2` si hubo un error (archivo no encontrado, columna inexistente, configuración inválida).
+
+`CUADRA` significa: cero registros solo en un lado, cero diferencias, cero claves duplicadas, y totales iguales dentro de la tolerancia.
+
+### 3.4 Reglas de comparación
+
+- Identificadores y columnas `text`: comparación de texto exacta, después de recortar espacios. Los ceros iniciales importan.
+- Columnas `amount`: se convierten a `BigDecimal` y se comparan con la tolerancia. Se acepta punto decimal. Un monto que no se puede convertir es un error de datos y se reporta con su clave.
+- Valores vacíos: vacío contra vacío es igual; vacío contra un valor es diferencia.
+- Filas completamente vacías al final del archivo se ignoran.
+- Mensajes de error claros y en español, que digan qué archivo, qué fila y qué columna.
+
+## 4. Casos que deben probarse (JUnit)
+
+| # | Caso | Esperado |
+|---|---|---|
+| 1 | Dos archivos idénticos | CUADRA |
+| 2 | Un registro de más en la derecha | NO CUADRA, 1 "solo en derecha" |
+| 3 | Un registro de menos en la derecha | NO CUADRA, 1 "solo en izquierda" |
+| 4 | Mismo DNI con monto distinto | NO CUADRA, 1 diferencia con ambos valores |
+| 5 | `736.2` contra `736.20` | Iguales |
+| 6 | Diferencia menor que la tolerancia (`493.25` contra `493.254`) | Iguales |
+| 7 | DNI `04172893` contra `4172893` | **Distintos** (no se pierde el cero) |
+| 8 | Espacios alrededor de los valores | Se ignoran |
+| 9 | Clave duplicada en un archivo | Se reporta como error de datos |
+| 10 | Monto no numérico (`ABC`) | Error de datos con su clave y fila |
+| 11 | Columna configurada que no existe en el archivo | Error de configuración, código de salida 2 |
+| 12 | Archivo inexistente | Error claro, código de salida 2 |
+| 13 | Nombres de columna distintos en cada lado | Se emparejan según la configuración |
+| 14 | Archivos con separador `;` configurado | Se leen bien |
+| 15 | Filas vacías al final | Se ignoran |
+| 16 | Totales: cantidad y suma correctas en el resumen | Coinciden con lo calculado a mano |
+
+## 5. Datos de ejemplo
+
+Crear en `examples/` dos CSV **inventados** de unas 15 filas con este formato:
+
+```
+No,DNI,MONTO,OBSERVACIONES
+1,04172893,493.25,
+2,31860427,974.27,
+```
+
+Los DNI deben ser inventados. Incluir varios que empiecen con `0`. El archivo derecho debe tener, a propósito, una fila de más, una de menos y un monto distinto, para que el ejemplo muestre un `NO CUADRA` con algo que ver.
+
+## 6. Orden de trabajo sugerido
+
+1. Proyecto Maven, `.gitignore`, `README.md` inicial. Compila y corre un test vacío.
+2. Lectura de CSV según la configuración (pruebas 8, 12, 14, 15).
+3. Indexado por clave y detección de duplicados (prueba 9).
+4. Comparación de claves (pruebas 1, 2, 3).
+5. Comparación de valores de texto y monto (pruebas 4, 5, 6, 7, 10, 13).
+6. Totales (prueba 16).
+7. Configuración YAML y validación (prueba 11).
+8. Reportes y códigos de salida.
+9. Datos de ejemplo y ejecución de punta a punta documentada en el README.
+
+## 7. Fuera de alcance (etapa 1)
+
+- Bases de datos y JDBC.
+- Comparar PDF o Excel `.xlsx`.
+- Interfaz gráfica.
+- Comparar más de dos archivos a la vez.

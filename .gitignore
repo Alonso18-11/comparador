@@ -1,0 +1,12 @@
+# Local data and generated reports: never commit
+/data/
+/reports/
+*.local.yml
+
+# Maven build output
+/target/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
