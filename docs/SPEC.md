@@ -84,6 +84,9 @@ Si ninguno de los dos archivos tiene registros, no hay nada que comparar: es un 
 - Clave vacía (todas sus columnas en blanco): es un error de datos. Se reporta con su fila, no se compara y el resultado es `NO CUADRA`.
 - Filas completamente vacías al final del archivo se ignoran.
 - Una fila con más o menos valores que la cabecera detiene la comparación con un error (código `2`) que indica el archivo y la fila, porque las columnas podrían estar corridas.
+- Excepción, para archivos exportados de un AS/400: si la cabecera termina en coma, su columna final sin nombre se descarta. Las filas pueden traer esa columna vacía o no traerla, pero todas igual. Si alguna fila tiene un dato ahí, es un error (código `2`) que indica el archivo y la fila.
+- La marca de fin de archivo (carácter `0x1A`) se ignora solo si es lo último del archivo. En otro lugar se trata como un dato.
+- Los nombres de columna de la cabecera también se recortan.
 - Una opción desconocida o mal escrita en el YAML (`tolerancia` en vez de `tolerance`) es un error de configuración (código `2`). No se ignora.
 - Mensajes de error claros y en español, que digan qué archivo, qué fila y qué columna.
 
@@ -114,6 +117,10 @@ Si ninguno de los dos archivos tiene registros, no hay nada que comparar: es un 
 | 21 | Fila con valores de más o de menos | Error con archivo y fila, código de salida 2 |
 | 22 | Monto con coma (`1,234.50`, `736,20`) | Error de datos, aunque sea igual en los dos lados |
 | 23 | Opción mal escrita en el YAML | Error de configuración que la nombra, código de salida 2 |
+| 24 | AS/400: cabecera y filas con coma final (4 comas cada una) y `0x1A` al final | Se lee bien |
+| 25 | AS/400: coma final solo en la cabecera (4 comas, y 3 en las filas) y `0x1A` al final | Se lee bien |
+| 26 | Dato en la columna final sin nombre | Error con archivo y fila, código de salida 2 |
+| 27 | Marca `0x1A` al final y en medio del archivo | Se ignora al final; en medio es un error |
 
 ## 5. Datos de ejemplo
 

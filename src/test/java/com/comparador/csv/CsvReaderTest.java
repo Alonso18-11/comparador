@@ -20,6 +20,10 @@ class CsvReaderTest {
     private static final Path RESOURCES = Path.of("src", "test", "resources", "csv");
     private static final List<String> COLUMNS = List.of("No", "DNI", "MONTO", "OBSERVACIONES");
 
+    private static final String AS400_HEADER = "No , DNI      , MONTO     , OBSERVACIONES ,\r\n";
+    /** Byte 0x1A: marks the end of the file in AS/400 exports. */
+    private static final String END_OF_FILE = "\032";
+
     private final CsvReader reader = new CsvReader();
 
     @TempDir
@@ -115,6 +119,69 @@ class CsvReaderTest {
         Path file = write("DNI,MONTO\n04172893\n", StandardCharsets.UTF_8);
 
         assertTrue(errorFor(CsvSource.withDefaults(file)).contains("(esperados: 2, encontrados: 1)"));
+    }
+
+    @Test
+    @DisplayName("SPEC 24: AS/400 file whose rows also have the unnamed final column")
+    void readsAs400FileWithUnnamedColumnInRows() throws IOException {
+        assertAs400FileIsRead(AS400_HEADER
+                + "1,04172893,     493.25,          ,\r\n"
+                + "2,31860427,     974.27, pago     ,\r\n" + END_OF_FILE);
+    }
+
+    @Test
+    @DisplayName("SPEC 25: AS/400 file whose rows do not have the unnamed final column")
+    void readsAs400FileWithUnnamedColumnOnlyInHeader() throws IOException {
+        assertAs400FileIsRead(AS400_HEADER
+                + "1,04172893,     493.25,\r\n"
+                + "2,31860427,     974.27, pago\r\n" + END_OF_FILE);
+    }
+
+    private void assertAs400FileIsRead(String content) throws IOException {
+        CsvTable table = reader.read(CsvSource.withDefaults(write(content, StandardCharsets.UTF_8)));
+
+        assertEquals(COLUMNS, table.columns());
+        assertEquals(List.of(
+                new CsvRow(2, List.of("1", "04172893", "493.25", "")),
+                new CsvRow(3, List.of("2", "31860427", "974.27", "pago"))), table.rows());
+    }
+
+    @Test
+    @DisplayName("SPEC 26: data in the unnamed final column is an error with its row, without showing the data")
+    void failsWhenUnnamedColumnHasData() throws IOException {
+        String withColumn = "1,04172893,493.25,,\r\n";
+        String withoutColumn = "1,04172893,493.25,\r\n";
+        for (String firstRow : List.of(withColumn, withoutColumn)) {
+            Path file = write(AS400_HEADER + firstRow + "2,31860427,974.27,,SECRETO\r\n" + END_OF_FILE,
+                    StandardCharsets.UTF_8);
+
+            assertEquals("La fila 3 del archivo " + file + " tiene un dato en la columna final, que no tiene"
+                    + " nombre en la cabecera. Revisa si las columnas están corridas.",
+                    errorFor(CsvSource.withDefaults(file)));
+        }
+    }
+
+    @Test
+    @DisplayName("SPEC 21: a row that lost a value is not mistaken for one without the unnamed column")
+    void failsWhenRowsMixBothAs400Formats() throws IOException {
+        Path file = write(AS400_HEADER + "1,04172893,493.25,,\r\n2,974.27,,\r\n", StandardCharsets.UTF_8);
+
+        String message = errorFor(CsvSource.withDefaults(file));
+
+        assertTrue(message.startsWith("La fila 3 ") && message.contains("(esperados: 5, encontrados: 4)"), message);
+    }
+
+    @Test
+    @DisplayName("SPEC 27: the end of file mark is ignored only at the end")
+    void ignoresEndOfFileMarkOnlyAtTheEnd() throws IOException {
+        for (String ending : List.of("\n" + END_OF_FILE, END_OF_FILE, "\n" + END_OF_FILE + END_OF_FILE + "\n")) {
+            Path file = write("DNI,MONTO\n04172893,493.25" + ending, StandardCharsets.UTF_8);
+            assertEquals(List.of(new CsvRow(2, List.of("04172893", "493.25"))),
+                    reader.read(CsvSource.withDefaults(file)).rows());
+        }
+
+        Path middle = write("DNI,MONTO\n" + END_OF_FILE + "\n04172893,493.25\n", StandardCharsets.UTF_8);
+        assertTrue(errorFor(CsvSource.withDefaults(middle)).startsWith("La fila 2 "));
     }
 
     @Test

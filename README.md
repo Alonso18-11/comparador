@@ -110,6 +110,8 @@ report:
 
 En las rutas de Windows usa `/` en vez de `\`.
 
+También lee archivos exportados de un AS/400: con espacios de relleno, una coma final en la cabecera y la marca de fin de archivo `0x1A`.
+
 ## Resultado
 
 La consola muestra un resumen sin identificadores. En la carpeta de reportes se guardan dos archivos:

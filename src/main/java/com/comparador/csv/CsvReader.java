@@ -19,12 +19,15 @@ import org.apache.commons.csv.CSVRecord;
 public class CsvReader {
 
     private static final String BYTE_ORDER_MARK = "\uFEFF";
+    /** Byte 0x1A, written by AS/400 exports after the last line. */
+    private static final String END_OF_FILE_MARK = "\032";
 
     public CsvTable read(CsvSource source) {
         requireFile(source.path());
 
         List<CsvRow> rows = readRows(source);
         removeTrailingEmptyRows(rows);
+        removeEndOfFileMark(rows);
         if (rows.isEmpty()) {
             throw new ComparatorException("El archivo está vacío: " + source.path());
         }
@@ -32,7 +35,13 @@ public class CsvReader {
         List<String> columns = source.header()
                 ? rows.remove(0).values()
                 : positions(rows.get(0).values().size());
-        return new CsvTable(source.path(), columns, alignToColumns(rows, columns.size(), source.path()));
+        boolean unnamedLastColumn = source.header() && columns.size() > 1
+                && columns.get(columns.size() - 1).isEmpty();
+        if (unnamedLastColumn) {
+            columns = columns.subList(0, columns.size() - 1);
+        }
+        return new CsvTable(source.path(), columns,
+                alignToColumns(rows, columns.size(), unnamedLastColumn, source.path()));
     }
 
     private void requireFile(Path path) {
@@ -92,24 +101,63 @@ public class CsvReader {
         }
     }
 
+    /** Only the end of the last value is checked: anywhere else the mark is unexpected data. */
+    private void removeEndOfFileMark(List<CsvRow> rows) {
+        if (rows.isEmpty()) {
+            return;
+        }
+        CsvRow lastRow = rows.remove(rows.size() - 1);
+        List<String> values = new ArrayList<>(lastRow.values());
+        String lastValue = values.remove(values.size() - 1);
+        while (lastValue.endsWith(END_OF_FILE_MARK)) {
+            lastValue = lastValue.substring(0, lastValue.length() - 1).strip();
+        }
+        values.add(lastValue);
+        rows.add(new CsvRow(lastRow.number(), values));
+        removeTrailingEmptyRows(rows);
+    }
+
     private List<String> positions(int count) {
         return IntStream.rangeClosed(1, count).mapToObj(String::valueOf).toList();
     }
 
-    /** A row with missing or extra values could shift columns and hide a difference, so it is an error. */
-    private List<CsvRow> alignToColumns(List<CsvRow> rows, int columnCount, Path path) {
+    /**
+     * A row with missing or extra values could shift columns and hide a difference, so it is an error.
+     * If the header ends with an unnamed column, that column is dropped, but only while it has no data.
+     */
+    private List<CsvRow> alignToColumns(
+            List<CsvRow> rows, int columnCount, boolean unnamedLastColumn, Path path) {
+        int expectedValues = unnamedLastColumn ? valuesPerRow(rows, columnCount) : columnCount;
         List<CsvRow> aligned = new ArrayList<>();
         for (CsvRow row : rows) {
             if (row.isEmpty()) {
                 aligned.add(new CsvRow(row.number(), Collections.nCopies(columnCount, "")));
-            } else if (row.values().size() == columnCount) {
-                aligned.add(row);
+            } else if (unnamedLastColumn && row.values().size() == columnCount + 1
+                    && !row.values().get(columnCount).isEmpty()) {
+                throw new ComparatorException("La fila " + row.number() + " del archivo " + path
+                        + " tiene un dato en la columna final, que no tiene nombre en la cabecera."
+                        + " Revisa si las columnas están corridas.");
+            } else if (row.values().size() == expectedValues) {
+                aligned.add(new CsvRow(row.number(), row.values().subList(0, columnCount)));
             } else {
                 throw new ComparatorException("La fila " + row.number() + " del archivo " + path
-                        + " no tiene la cantidad de valores esperada (esperados: " + columnCount
+                        + " no tiene la cantidad de valores esperada (esperados: " + expectedValues
                         + ", encontrados: " + row.values().size() + "). Revisa el separador y las comillas.");
             }
         }
         return aligned;
+    }
+
+    /**
+     * Rows may or may not include the unnamed column of the header, but all must do the same. Otherwise a
+     * row that lost a value would look like one without that column.
+     */
+    private int valuesPerRow(List<CsvRow> rows, int columnCount) {
+        boolean included = rows.stream()
+                .filter(row -> !row.isEmpty())
+                .findFirst()
+                .filter(row -> row.values().size() == columnCount + 1)
+                .isPresent();
+        return included ? columnCount + 1 : columnCount;
     }
 }

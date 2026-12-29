@@ -124,6 +124,16 @@ class MainTest {
     }
 
     @Test
+    @DisplayName("SPEC 25: an AS/400 file matches the same data in a plain CSV")
+    void as400FileMatchesPlainFile() throws IOException {
+        String as400 = "DNI      , MONTO     ,\r\n"
+                + "04172893,     493.25\r\n31860427,     974.27\r\n00718294,     120.00\r\n\032";
+
+        assertEquals(0, compare(BASE, as400), text(err));
+        assertTrue(summary().matches("(?s).*Registros +3 +3\\R.*"), summary());
+    }
+
+    @Test
     @DisplayName("SPEC 11: a missing column exits with 2")
     void missingColumnExitsWithTwo() throws IOException {
         assertEquals(2, compare(BASE, BASE.replace("MONTO", "CUOTA")));
