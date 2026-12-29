@@ -45,6 +45,18 @@ class ValueComparisonTest {
     }
 
     @Test
+    @DisplayName("-50.0 and -50.00 are the same amount")
+    void ignoresTrailingZerosForNegativeValues() {
+        assertTrue(compareValues("-50.0", "-50.00", AMOUNT).matches());
+    }
+
+    @Test
+    @DisplayName("-50.0 and 50.00 are not the same amount")
+    void reportsDifferentNegativeAndPositiveValues() {
+        assertFalse(compareValues("-50.0", "50.00", AMOUNT).matches());
+    }
+
+    @Test
     @DisplayName("SPEC 6: a difference below the tolerance is accepted")
     void acceptsDifferenceBelowTolerance() {
         assertTrue(compareValues("493.25", "493.254", AMOUNT).matches());
