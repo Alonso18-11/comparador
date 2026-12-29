@@ -14,7 +14,7 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 
 | Etapa | Qué incluye | Estado |
 |---|---|---|
-| 1 | CSV contra CSV, por línea de comandos, con reporte | **Hacer ahora** |
+| 1 | CSV contra CSV, por línea de comandos, con reporte | **Terminada** |
 | 2 | CSV contra resultado de una query por JDBC (base local de práctica) | Después; no empezar sin que lo pida |
 | 3 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
