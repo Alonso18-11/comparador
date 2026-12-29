@@ -49,6 +49,7 @@ class TotalsTest {
     }
 
     @Test
+    @DisplayName("SPEC 18: accepted differences that add up above the tolerance do not match")
     void smallAcceptedDifferencesCanAddUpAboveTolerance() {
         KeyIndex left = rows(List.of("1", "10.000"), List.of("2", "10.000"), List.of("3", "10.000"));
         KeyIndex right = rows(List.of("1", "10.004"), List.of("2", "10.004"), List.of("3", "10.004"));

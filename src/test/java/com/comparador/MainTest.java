@@ -89,6 +89,7 @@ class MainTest {
     }
 
     @Test
+    @DisplayName("SPEC 18: the summary explains that only the totals differ")
     void explainsWhenOnlyAccumulatedDifferencesBreakTotals() throws IOException {
         assertEquals(1, compare(
                 "DNI,MONTO\n1,10.000\n2,10.000\n3,10.000\n", "DNI,MONTO\n1,10.004\n2,10.004\n3,10.004\n"));
@@ -139,6 +140,23 @@ class MainTest {
         assertEquals(2, run(write("config.yml", config()).toString()));
 
         assertTrue(text(err).startsWith("ERROR: No se encontró el archivo:"), text(err));
+    }
+
+    @Test
+    @DisplayName("SPEC 19: two files without records exit with 2 instead of matching")
+    void filesWithoutRecordsExitWithTwo() throws IOException {
+        assertEquals(2, compare("DNI,MONTO\n", "DNI,MONTO\n\n"));
+
+        assertTrue(text(err).startsWith("ERROR: No hay registros para comparar"), text(err));
+        assertFalse(text(out).contains("CUADRA"), text(out));
+        assertFalse(Files.exists(tempDir.resolve("reports")));
+    }
+
+    @Test
+    void onlyOneFileWithoutRecordsDoesNotMatch() throws IOException {
+        assertEquals(1, compare(BASE, "DNI,MONTO\n"));
+
+        assertTrue(summary().contains("Resultado: NO CUADRA"), summary());
     }
 
     @Test

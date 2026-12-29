@@ -121,7 +121,7 @@ La consola muestra un resumen sin identificadores. En la carpeta de reportes se 
 |---|---|
 | `0` | CUADRA |
 | `1` | NO CUADRA |
-| `2` | Error: la comparación no se pudo completar |
+| `2` | Error: la comparación no se pudo completar, o ningún archivo tiene registros |
 
 ## Datos
 

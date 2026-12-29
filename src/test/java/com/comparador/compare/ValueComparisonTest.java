@@ -51,6 +51,7 @@ class ValueComparisonTest {
     }
 
     @Test
+    @DisplayName("SPEC 17: a difference equal to the tolerance is accepted, a larger one is not")
     void acceptsDifferenceEqualToToleranceButNotAbove() {
         assertTrue(compareValues("100.00", "100.01", AMOUNT).matches());
         assertTrue(compareValues("100.01", "100.00", AMOUNT).matches());

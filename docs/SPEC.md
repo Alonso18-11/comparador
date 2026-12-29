@@ -68,14 +68,18 @@ Las columnas de los dos archivos pueden tener nombres distintos. Por eso la conf
 - En consola: un resumen corto y el resultado final, **`CUADRA`** o **`NO CUADRA`**.
 - Un archivo `reports/<name>_<AAAAMMDD_HHMMSS>.csv` con el detalle de las diferencias (tipo, clave, columna, valor izquierdo, valor derecho).
 - Un archivo `reports/<name>_<AAAAMMDD_HHMMSS>.txt` con el resumen, listo para adjuntar como evidencia.
-- Código de salida del proceso: `0` si cuadra, `1` si no cuadra, `2` si hubo un error (archivo no encontrado, columna inexistente, configuración inválida).
+- Código de salida del proceso: `0` si cuadra, `1` si no cuadra, `2` si hubo un error (archivo no encontrado, columna inexistente, configuración inválida, ningún registro para comparar).
 
 `CUADRA` significa: cero registros solo en un lado, cero diferencias, cero claves duplicadas, y totales iguales dentro de la tolerancia.
+
+Si todos los registros coinciden pero los totales superan la tolerancia (muchas diferencias pequeñas que se acumulan), el resultado es `NO CUADRA` y el resumen explica que la diferencia está solo en los totales.
+
+Si ninguno de los dos archivos tiene registros, no hay nada que comparar: es un error (código `2`), nunca `CUADRA`. Si solo uno no tiene registros, el resultado es `NO CUADRA`.
 
 ### 3.4 Reglas de comparación
 
 - Identificadores y columnas `text`: comparación de texto exacta, después de recortar espacios. Los ceros iniciales importan.
-- Columnas `amount`: se convierten a `BigDecimal` y se comparan con la tolerancia. Se acepta punto decimal. Un monto que no se puede convertir es un error de datos y se reporta con su clave.
+- Columnas `amount`: se convierten a `BigDecimal` y se comparan con la tolerancia. Una diferencia exactamente igual a la tolerancia cuenta como igual. Se acepta punto decimal. Un monto que no se puede convertir es un error de datos y se reporta con su clave.
 - Valores vacíos: vacío contra vacío es igual; vacío contra un valor es diferencia.
 - Filas completamente vacías al final del archivo se ignoran.
 - Mensajes de error claros y en español, que digan qué archivo, qué fila y qué columna.
@@ -100,6 +104,9 @@ Las columnas de los dos archivos pueden tener nombres distintos. Por eso la conf
 | 14 | Archivos con separador `;` configurado | Se leen bien |
 | 15 | Filas vacías al final | Se ignoran |
 | 16 | Totales: cantidad y suma correctas en el resumen | Coinciden con lo calculado a mano |
+| 17 | Diferencia exactamente igual a la tolerancia (`100.00` contra `100.01`) | Iguales |
+| 18 | Diferencias dentro de la tolerancia cuya suma la supera | NO CUADRA, sin diferencias listadas y con una nota que lo explica |
+| 19 | Los dos archivos sin registros (solo cabecera) | Error claro, código de salida 2 |
 
 ## 5. Datos de ejemplo
 
