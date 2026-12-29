@@ -1,0 +1,197 @@
+package com.comparador;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class MainTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-03-05T14:07:09Z"), ZoneOffset.UTC);
+    private static final String REPORT_NAME = "Prueba_1_2_20260305_140709";
+    private static final String BASE = """
+            DNI,MONTO
+            04172893,493.25
+            31860427,974.27
+            00718294,120.00
+            """;
+
+    private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+    private final ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+    @TempDir
+    Path tempDir;
+
+    @Test
+    void matchingFilesExitWithZeroAndWriteBothReports() throws IOException {
+        assertEquals(0, compare(BASE, BASE));
+
+        assertTrue(text(out).contains("Resultado: CUADRA"), text(out));
+        assertEquals("", text(err));
+        assertEquals(List.of("tipo,clave,fila,columna,valor_izquierdo,valor_derecho"), detail());
+        assertTrue(summary().contains("Resultado: CUADRA"));
+    }
+
+    @Test
+    void everyProblemIsInTheDetail() throws IOException {
+        int exitCode = compare("""
+                DNI,MONTO
+                04172893,493.25
+                31860427,974.27
+                00718294,120.00
+                41936027,1.00
+                41936027,2.00
+                """, """
+                DNI,MONTO
+                04172893,493.52
+                00718294,ABC
+                07773312,10.00
+                ,5.00
+                """);
+
+        assertEquals(1, exitCode);
+        assertEquals(List.of(
+                "tipo,clave,fila,columna,valor_izquierdo,valor_derecho",
+                "Solo en izquierda,31860427,3,,,",
+                "Solo en derecha,07773312,4,,,",
+                "Diferencia,04172893,,MONTO,493.25,493.52",
+                "Clave duplicada en izquierda,41936027,\"5, 6\",,,",
+                "Clave vacía en derecha,,5,,,",
+                "Monto inválido en derecha,00718294,3,MONTO,,ABC"), detail());
+    }
+
+    @Test
+    @DisplayName("SPEC 16: the summary shows the count and sum calculated by hand")
+    void summaryShowsTotalsWithoutKeys() throws IOException {
+        // 493.25 + 974.27 + 120.00 = 1587.52; the right file adds 310.90 = 1898.42
+        assertEquals(1, compare(BASE, BASE + "41936027,310.90\n"));
+
+        String summary = summary();
+        assertTrue(summary.matches("(?s).*Registros +3 +4\\R.*"), summary);
+        assertTrue(summary.matches("(?s).*Suma de montos +1587\\.52 +1898\\.42\\R.*"), summary);
+        assertTrue(summary.matches("(?s).*Solo en este lado +0 +1\\R.*"), summary);
+        assertTrue(summary.contains("Resultado: NO CUADRA"), summary);
+        assertTrue(text(out).contains(summary), text(out));
+        assertFalse((text(out)).contains("41936027"), "the console must not show keys");
+    }
+
+    @Test
+    void explainsWhenOnlyAccumulatedDifferencesBreakTotals() throws IOException {
+        assertEquals(1, compare(
+                "DNI,MONTO\n1,10.000\n2,10.000\n3,10.000\n", "DNI,MONTO\n1,10.004\n2,10.004\n3,10.004\n"));
+
+        assertTrue(summary().contains("las diferencias pequeñas se acumulan"), summary());
+    }
+
+    @Test
+    void explainsWhenTotalColumnIsNotCompared() throws IOException {
+        String config = config().replaceAll("(?s)compare:.*?totals:", "totals:");
+        write("left.csv", BASE);
+        write("right.csv", BASE.replace("974.27", "947.27"));
+
+        assertEquals(1, run(write("config.yml", config).toString()));
+
+        assertTrue(summary().contains("no está en 'compare'"), summary());
+    }
+
+    @Test
+    @DisplayName("SPEC 11: a missing column exits with 2")
+    void missingColumnExitsWithTwo() throws IOException {
+        assertEquals(2, compare(BASE, BASE.replace("MONTO", "CUOTA")));
+
+        assertTrue(text(err).startsWith("ERROR: La columna 'MONTO' no existe"), text(err));
+        assertFalse(Files.exists(tempDir.resolve("reports")));
+    }
+
+    @Test
+    @DisplayName("SPEC 12: a missing file exits with 2")
+    void missingFileExitsWithTwo() throws IOException {
+        write("left.csv", BASE);
+
+        assertEquals(2, run(write("config.yml", config()).toString()));
+
+        assertTrue(text(err).startsWith("ERROR: No se encontró el archivo:"), text(err));
+    }
+
+    @Test
+    void wrongArgumentsExitWithTwo() {
+        assertEquals(2, run());
+        assertEquals(2, run("a.yml", "b.yml"));
+        assertTrue(text(err).contains("Uso: java -jar comparador.jar"), text(err));
+    }
+
+    @Test
+    void doesNotOverwriteAnEarlierReport() throws IOException {
+        assertEquals(0, compare(BASE, BASE));
+
+        assertEquals(2, compare(BASE, BASE + "41936027,310.90\n"));
+
+        assertTrue(text(err).contains("ya existe"), text(err));
+        assertTrue(summary().contains("Resultado: CUADRA"));
+    }
+
+    private int compare(String left, String right) throws IOException {
+        write("left.csv", left);
+        write("right.csv", right);
+        return run(write("config.yml", config()).toString());
+    }
+
+    private String config() {
+        String folder = tempDir.toString().replace('\\', '/');
+        return """
+                name: "Prueba 1/2"
+                left:
+                  path: "%1$s/left.csv"
+                right:
+                  path: "%1$s/right.csv"
+                key:
+                  left: ["DNI"]
+                  right: ["DNI"]
+                compare:
+                  - left: "MONTO"
+                    right: "MONTO"
+                    type: amount
+                totals:
+                  left: "MONTO"
+                  right: "MONTO"
+                report:
+                  path: "%1$s/reports"
+                """.formatted(folder);
+    }
+
+    private int run(String... args) {
+        return Main.run(args, new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(err, true, StandardCharsets.UTF_8), CLOCK);
+    }
+
+    private List<String> detail() throws IOException {
+        String content = Files.readString(tempDir.resolve("reports/" + REPORT_NAME + ".csv"));
+        assertTrue(content.startsWith("\uFEFF"), "Excel needs the byte order mark");
+        return content.substring(1).lines().toList();
+    }
+
+    private String summary() throws IOException {
+        return Files.readString(tempDir.resolve("reports/" + REPORT_NAME + ".txt"));
+    }
+
+    private Path write(String name, String content) throws IOException {
+        return Files.writeString(tempDir.resolve(name), content);
+    }
+
+    private static String text(ByteArrayOutputStream stream) {
+        return stream.toString(StandardCharsets.UTF_8);
+    }
+}

@@ -1,0 +1,61 @@
+package com.comparador.report;
+
+import com.comparador.compare.ColumnRule;
+import com.comparador.compare.ComparisonResult;
+import com.comparador.compare.InvalidAmount;
+import com.comparador.compare.KeyIndex;
+import com.comparador.compare.RecordKey;
+import com.comparador.compare.ValueDifference;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/** Lists every problem found, one per line, with only the data needed to locate it. */
+class DetailReport {
+
+    static final List<String> HEADER =
+            List.of("tipo", "clave", "fila", "columna", "valor_izquierdo", "valor_derecho");
+
+    List<List<String>> lines(ComparisonResult result) {
+        List<List<String>> lines = new ArrayList<>();
+        addMissing(lines, "Solo en izquierda", result.onlyInLeft(), result.left());
+        addMissing(lines, "Solo en derecha", result.onlyInRight(), result.right());
+        for (ValueDifference difference : result.differences()) {
+            lines.add(List.of("Diferencia", text(difference.key()), "", columnName(difference.rule()),
+                    difference.leftValue(), difference.rightValue()));
+        }
+        addKeyErrors(lines, "izquierda", result.left());
+        addKeyErrors(lines, "derecha", result.right());
+        for (InvalidAmount invalid : result.invalidAmountsLeft()) {
+            lines.add(List.of("Monto inválido en izquierda", text(invalid.key()),
+                    String.valueOf(invalid.rowNumber()), invalid.column(), invalid.value(), ""));
+        }
+        for (InvalidAmount invalid : result.invalidAmountsRight()) {
+            lines.add(List.of("Monto inválido en derecha", text(invalid.key()),
+                    String.valueOf(invalid.rowNumber()), invalid.column(), "", invalid.value()));
+        }
+        return lines;
+    }
+
+    private void addMissing(List<List<String>> lines, String type, List<RecordKey> keys, KeyIndex index) {
+        for (RecordKey key : keys) {
+            lines.add(List.of(type, text(key), String.valueOf(index.uniqueRows().get(key).number()), "", "", ""));
+        }
+    }
+
+    private void addKeyErrors(List<List<String>> lines, String side, KeyIndex index) {
+        index.duplicateRowNumbers().forEach((key, rows) -> lines.add(List.of("Clave duplicada en " + side,
+                text(key), rows.stream().map(String::valueOf).collect(Collectors.joining(", ")), "", "", "")));
+        for (long row : index.emptyKeyRowNumbers()) {
+            lines.add(List.of("Clave vacía en " + side, "", String.valueOf(row), "", "", ""));
+        }
+    }
+
+    private String text(RecordKey key) {
+        return String.join(" | ", key.values());
+    }
+
+    private String columnName(ColumnRule rule) {
+        return rule.left().equals(rule.right()) ? rule.left() : rule.left() + " / " + rule.right();
+    }
+}

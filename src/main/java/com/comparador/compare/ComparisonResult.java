@@ -28,10 +28,18 @@ public record ComparisonResult(
 
     /** True means CUADRA, false means NO CUADRA. */
     public boolean matches() {
+        return recordsMatch() && totals.match();
+    }
+
+    /** True if no single record explains why the files do not match. */
+    public boolean onlyTotalsDiffer() {
+        return recordsMatch() && !totals.match();
+    }
+
+    private boolean recordsMatch() {
         return onlyInLeft.isEmpty()
                 && onlyInRight.isEmpty()
                 && differences.isEmpty()
-                && totals.match()
                 && !hasDataErrors();
     }
 

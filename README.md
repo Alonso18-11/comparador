@@ -4,8 +4,17 @@ Herramienta de línea de comandos que compara dos archivos CSV e indica si **CUA
 
 Automatiza una tarea común de QA: confirmar que un archivo nuevo coincide con el original, o que un archivo no cambió después de un pase a producción.
 
-> **Estado:** en construcción. La lógica de comparación (claves, textos, montos con tolerancia y totales) y la lectura de la configuración YAML ya funcionan y tienen pruebas; todavía no se puede ejecutar desde la línea de comandos.
-> El comportamiento previsto está en [docs/SPEC.md](docs/SPEC.md).
+> **Estado:** ya se puede compilar y ejecutar. Faltan los datos de ejemplo.
+> El comportamiento completo está en [docs/SPEC.md](docs/SPEC.md).
+
+## Qué detecta
+
+- Registros que están en un solo archivo.
+- Valores distintos, de texto o de monto. Los montos usan una tolerancia configurable.
+- Claves duplicadas o vacías, y montos inválidos.
+- Diferencias en la cantidad de registros y en la suma de montos.
+
+Los identificadores se comparan siempre como texto: `04172893` y `4172893` son distintos.
 
 ## Requisitos
 
@@ -15,16 +24,59 @@ Automatiza una tarea común de QA: confirmar que un archivo nuevo coincide con e
 ## Compilar y probar
 
 ```
-mvn test
+mvn package
 ```
+
+Corre las pruebas y genera `target/comparador.jar`. Para correr solo las pruebas: `mvn test`.
 
 ## Ejecutar
 
-Todavía no disponible. El uso previsto es:
+```
+java -jar target/comparador.jar mi-config.yml
+```
 
+Las rutas relativas parten de la carpeta donde se ejecuta el comando.
+
+## Configuración
+
+```yaml
+name: "Nuevo contra original"
+left:
+  path: "data/nuevo.csv"
+  delimiter: ","          # opcional, por defecto coma
+  encoding: "UTF-8"       # opcional, por defecto UTF-8
+  header: true            # opcional; con false, las columnas se llaman "1", "2", "3"...
+right:
+  path: "data/original.csv"
+key:                      # columnas que identifican el registro
+  left: ["DNI"]
+  right: ["DNI"]
+compare:                  # opcional: columnas a comparar
+  - left: "MONTO"
+    right: "MONTO"
+    type: amount          # amount | text
+    tolerance: 0.01       # opcional, solo para amount
+totals:                   # opcional: columna de monto que se suma en cada archivo
+  left: "MONTO"
+  right: "MONTO"
+report:
+  path: "reports/"
 ```
-java -jar comparador.jar examples/example.yml
-```
+
+En las rutas de Windows usa `/` en vez de `\`.
+
+## Resultado
+
+La consola muestra un resumen sin identificadores. En la carpeta de reportes se guardan dos archivos:
+
+- `<name>_<AAAAMMDD_HHMMSS>.txt`: el mismo resumen, para adjuntar como evidencia.
+- `<name>_<AAAAMMDD_HHMMSS>.csv`: el detalle de cada problema. Incluye la clave del registro, así que trátalo con el mismo cuidado que los datos originales.
+
+| Código de salida | Significado |
+|---|---|
+| `0` | CUADRA |
+| `1` | NO CUADRA |
+| `2` | Error: la comparación no se pudo completar |
 
 ## Datos
 
