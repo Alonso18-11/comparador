@@ -84,6 +84,7 @@ class RecordComparatorTest {
     }
 
     @Test
+    @DisplayName("SPEC 20: files with an empty key do not match")
     void emptyKeyInEitherFileDoesNotMatch() {
         assertFalse(compareKeys(keys("04172893", ""), keys("04172893")).matches());
         assertFalse(compareKeys(keys("04172893"), keys("04172893", "")).matches());

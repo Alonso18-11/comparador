@@ -79,9 +79,12 @@ Si ninguno de los dos archivos tiene registros, no hay nada que comparar: es un 
 ### 3.4 Reglas de comparación
 
 - Identificadores y columnas `text`: comparación de texto exacta, después de recortar espacios. Los ceros iniciales importan.
-- Columnas `amount`: se convierten a `BigDecimal` y se comparan con la tolerancia. Una diferencia exactamente igual a la tolerancia cuenta como igual. Se acepta punto decimal. Un monto que no se puede convertir es un error de datos y se reporta con su clave.
+- Columnas `amount`: se convierten a `BigDecimal` y se comparan con la tolerancia. Una diferencia exactamente igual a la tolerancia cuenta como igual. Solo se acepta punto decimal: un monto con coma (`1,234.50` o `736,20`) es inválido, no se adivina qué significa. Un monto que no se puede convertir es un error de datos y se reporta con su clave.
 - Valores vacíos: vacío contra vacío es igual; vacío contra un valor es diferencia.
+- Clave vacía (todas sus columnas en blanco): es un error de datos. Se reporta con su fila, no se compara y el resultado es `NO CUADRA`.
 - Filas completamente vacías al final del archivo se ignoran.
+- Una fila con más o menos valores que la cabecera detiene la comparación con un error (código `2`) que indica el archivo y la fila, porque las columnas podrían estar corridas.
+- Una opción desconocida o mal escrita en el YAML (`tolerancia` en vez de `tolerance`) es un error de configuración (código `2`). No se ignora.
 - Mensajes de error claros y en español, que digan qué archivo, qué fila y qué columna.
 
 ## 4. Casos que deben probarse (JUnit)
@@ -107,6 +110,10 @@ Si ninguno de los dos archivos tiene registros, no hay nada que comparar: es un 
 | 17 | Diferencia exactamente igual a la tolerancia (`100.00` contra `100.01`) | Iguales |
 | 18 | Diferencias dentro de la tolerancia cuya suma la supera | NO CUADRA, sin diferencias listadas y con una nota que lo explica |
 | 19 | Los dos archivos sin registros (solo cabecera) | Error claro, código de salida 2 |
+| 20 | Clave vacía en un archivo | NO CUADRA, se reporta como error de datos con su fila |
+| 21 | Fila con valores de más o de menos | Error con archivo y fila, código de salida 2 |
+| 22 | Monto con coma (`1,234.50`, `736,20`) | Error de datos, aunque sea igual en los dos lados |
+| 23 | Opción mal escrita en el YAML | Error de configuración que la nombra, código de salida 2 |
 
 ## 5. Datos de ejemplo
 

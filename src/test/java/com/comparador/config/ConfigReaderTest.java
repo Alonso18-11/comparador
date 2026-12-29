@@ -114,6 +114,7 @@ class ConfigReaderTest {
     }
 
     @ParameterizedTest
+    @DisplayName("SPEC 23: an unknown option or an invalid value is an error that names it")
     @MethodSource("invalidConfigs")
     void explainsInvalidConfig(String original, String changed, String expected) throws IOException {
         assertTrue(MINIMAL.contains(original), original);

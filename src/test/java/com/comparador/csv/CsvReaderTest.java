@@ -101,6 +101,7 @@ class CsvReaderTest {
     }
 
     @Test
+    @DisplayName("SPEC 21: a row with extra values is an error that names file and row")
     void failsWhenRowHasExtraValuesWithoutShowingThem() throws IOException {
         Path file = write("DNI,MONTO\n04172893,493.25\n31860427,1,974.27\n", StandardCharsets.UTF_8);
 
@@ -109,6 +110,7 @@ class CsvReaderTest {
     }
 
     @Test
+    @DisplayName("SPEC 21: a row with missing values is an error")
     void failsWhenRowHasMissingValues() throws IOException {
         Path file = write("DNI,MONTO\n04172893\n", StandardCharsets.UTF_8);
 

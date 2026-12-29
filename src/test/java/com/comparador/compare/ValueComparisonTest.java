@@ -81,6 +81,7 @@ class ValueComparisonTest {
     }
 
     @ParameterizedTest
+    @DisplayName("SPEC 22: amounts with comma or another format are invalid, even if both sides are equal")
     @ValueSource(strings = {"1,234.50", "736,20", "7.36E+02", "S/ 10.00", "1 000", ".", "-"})
     void rejectsAmbiguousAmountsEvenIfBothSidesAreEqual(String value) {
         ComparisonResult result = compareValues(value, value, AMOUNT);

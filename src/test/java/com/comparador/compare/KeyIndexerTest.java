@@ -48,6 +48,7 @@ class KeyIndexerTest {
     }
 
     @Test
+    @DisplayName("SPEC 20: empty keys are reported with their rows")
     void reportsEmptyKeysSeparatelyInsteadOfAsDuplicates() {
         CsvTable table = table(List.of("DNI", "MONTO"),
                 List.of("", "1"), List.of("04172893", "2"), List.of("", "3"));
