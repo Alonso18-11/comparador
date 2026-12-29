@@ -15,4 +15,13 @@ public record KeyIndex(
         Map<RecordKey, CsvRow> uniqueRows,
         Map<RecordKey, List<Long>> duplicateRowNumbers,
         List<Long> emptyKeyRowNumbers) {
+
+    /** True if the key is in the file, even when it is duplicated and cannot be compared. */
+    boolean contains(RecordKey key) {
+        return uniqueRows.containsKey(key) || duplicateRowNumbers.containsKey(key);
+    }
+
+    boolean hasKeyErrors() {
+        return !duplicateRowNumbers.isEmpty() || !emptyKeyRowNumbers.isEmpty();
+    }
 }
