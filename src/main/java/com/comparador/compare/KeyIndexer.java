@@ -16,7 +16,7 @@ public class KeyIndexer {
         Map<RecordKey, List<CsvRow>> rowsByKey = new LinkedHashMap<>();
         List<Long> emptyKeys = new ArrayList<>();
         for (CsvRow row : table.rows()) {
-            RecordKey key = new RecordKey(positions.stream().map(row.values()::get).toList());
+            RecordKey key = RecordKey.of(row, positions);
             if (key.isEmpty()) {
                 emptyKeys.add(row.number());
             } else {
@@ -33,6 +33,6 @@ public class KeyIndexer {
                 duplicates.put(key, rows.stream().map(CsvRow::number).toList());
             }
         });
-        return new KeyIndex(unique, duplicates, emptyKeys);
+        return new KeyIndex(table, positions, unique, duplicates, emptyKeys);
     }
 }

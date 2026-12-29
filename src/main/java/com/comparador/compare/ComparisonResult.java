@@ -10,19 +10,32 @@ import java.util.List;
  * @param onlyInLeft keys missing from the right file
  * @param onlyInRight keys missing from the left file
  * @param inBoth keys that appear exactly once in each file
+ * @param differences values that do not match, for keys in both files
+ * @param invalidAmountsLeft values of the left file that should be amounts and are not
+ * @param invalidAmountsRight values of the right file that should be amounts and are not
  */
 public record ComparisonResult(
         KeyIndex left,
         KeyIndex right,
         List<RecordKey> onlyInLeft,
         List<RecordKey> onlyInRight,
-        List<RecordKey> inBoth) {
+        List<RecordKey> inBoth,
+        List<ValueDifference> differences,
+        List<InvalidAmount> invalidAmountsLeft,
+        List<InvalidAmount> invalidAmountsRight) {
 
     /** True means CUADRA, false means NO CUADRA. */
     public boolean matches() {
         return onlyInLeft.isEmpty()
                 && onlyInRight.isEmpty()
-                && !left.hasKeyErrors()
-                && !right.hasKeyErrors();
+                && differences.isEmpty()
+                && !hasDataErrors();
+    }
+
+    private boolean hasDataErrors() {
+        return left.hasKeyErrors()
+                || right.hasKeyErrors()
+                || !invalidAmountsLeft.isEmpty()
+                || !invalidAmountsRight.isEmpty();
     }
 }

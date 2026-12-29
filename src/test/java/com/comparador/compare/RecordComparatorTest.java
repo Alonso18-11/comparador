@@ -25,7 +25,7 @@ class RecordComparatorTest {
     @Test
     @DisplayName("SPEC 1: identical files match")
     void identicalFilesMatch() {
-        ComparisonResult result = comparator.compare(file("base.csv"), file("base.csv"));
+        ComparisonResult result = compareKeys(file("base.csv"), file("base.csv"));
 
         assertTrue(result.matches());
         assertEquals(List.of(key("04172893"), key("31860427"), key("00718294")), result.inBoth());
@@ -36,7 +36,7 @@ class RecordComparatorTest {
     @Test
     @DisplayName("SPEC 2: an extra record on the right is reported as only in right")
     void reportsExtraRecordOnTheRight() {
-        ComparisonResult result = comparator.compare(file("base.csv"), file("one-extra.csv"));
+        ComparisonResult result = compareKeys(file("base.csv"), file("one-extra.csv"));
 
         assertFalse(result.matches());
         assertEquals(List.of(key("41936027")), result.onlyInRight());
@@ -46,7 +46,7 @@ class RecordComparatorTest {
     @Test
     @DisplayName("SPEC 3: a record missing on the right is reported as only in left")
     void reportsRecordMissingOnTheRight() {
-        ComparisonResult result = comparator.compare(file("base.csv"), file("one-missing.csv"));
+        ComparisonResult result = compareKeys(file("base.csv"), file("one-missing.csv"));
 
         assertFalse(result.matches());
         assertEquals(List.of(key("31860427")), result.onlyInLeft());
@@ -56,7 +56,7 @@ class RecordComparatorTest {
     @Test
     @DisplayName("SPEC 7: a key without its leading zero is another key")
     void keepsLeadingZerosInKeys() {
-        ComparisonResult result = comparator.compare(keys("04172893"), keys("4172893"));
+        ComparisonResult result = compareKeys(keys("04172893"), keys("4172893"));
 
         assertFalse(result.matches());
         assertEquals(List.of(key("04172893")), result.onlyInLeft());
@@ -65,7 +65,7 @@ class RecordComparatorTest {
 
     @Test
     void ignoresRecordOrder() {
-        assertTrue(comparator.compare(keys("04172893", "31860427"), keys("31860427", "04172893")).matches());
+        assertTrue(compareKeys(keys("04172893", "31860427"), keys("31860427", "04172893")).matches());
     }
 
     @Test
@@ -74,7 +74,7 @@ class RecordComparatorTest {
         KeyIndex duplicated = keys("04172893", "04172893", "31860427");
 
         for (ComparisonResult result : List.of(
-                comparator.compare(single, duplicated), comparator.compare(duplicated, single))) {
+                compareKeys(single, duplicated), compareKeys(duplicated, single))) {
             assertFalse(result.matches());
             assertEquals(List.of(), result.onlyInLeft());
             assertEquals(List.of(), result.onlyInRight());
@@ -85,8 +85,12 @@ class RecordComparatorTest {
 
     @Test
     void emptyKeyInEitherFileDoesNotMatch() {
-        assertFalse(comparator.compare(keys("04172893", ""), keys("04172893")).matches());
-        assertFalse(comparator.compare(keys("04172893"), keys("04172893", "")).matches());
+        assertFalse(compareKeys(keys("04172893", ""), keys("04172893")).matches());
+        assertFalse(compareKeys(keys("04172893"), keys("04172893", "")).matches());
+    }
+
+    private ComparisonResult compareKeys(KeyIndex left, KeyIndex right) {
+        return comparator.compare(left, right, List.of());
     }
 
     private KeyIndex file(String name) {

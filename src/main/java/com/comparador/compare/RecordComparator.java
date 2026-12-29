@@ -1,15 +1,28 @@
 package com.comparador.compare;
 
+import com.comparador.csv.CsvRow;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 
 /** Compares the records of two files. */
 public class RecordComparator {
 
-    public ComparisonResult compare(KeyIndex left, KeyIndex right) {
+    public ComparisonResult compare(KeyIndex left, KeyIndex right, List<ColumnRule> rules) {
         List<RecordKey> inBoth = left.uniqueRows().keySet().stream()
                 .filter(right.uniqueRows()::containsKey)
                 .toList();
-        return new ComparisonResult(left, right, missingFrom(right, left), missingFrom(left, right), inBoth);
+        return new ComparisonResult(
+                left,
+                right,
+                missingFrom(right, left),
+                missingFrom(left, right),
+                inBoth,
+                findDifferences(left, right, inBoth, rules),
+                findInvalidAmounts(left, rules, ColumnRule::left),
+                findInvalidAmounts(right, rules, ColumnRule::right));
     }
 
     /** A key duplicated in the other file is not missing: it is already reported there as a duplicate. */
@@ -17,5 +30,66 @@ public class RecordComparator {
         return index.uniqueRows().keySet().stream()
                 .filter(key -> !other.contains(key))
                 .toList();
+    }
+
+    private List<ValueDifference> findDifferences(
+            KeyIndex left, KeyIndex right, List<RecordKey> keys, List<ColumnRule> rules) {
+        List<ValueDifference> differences = new ArrayList<>();
+        for (ColumnRule rule : rules) {
+            int leftPosition = left.table().columnIndex(rule.left());
+            int rightPosition = right.table().columnIndex(rule.right());
+            for (RecordKey key : keys) {
+                String leftValue = left.uniqueRows().get(key).values().get(leftPosition);
+                String rightValue = right.uniqueRows().get(key).values().get(rightPosition);
+                if (differ(leftValue, rightValue, rule)) {
+                    differences.add(new ValueDifference(key, rule, leftValue, rightValue));
+                }
+            }
+        }
+        return List.copyOf(differences);
+    }
+
+    private boolean differ(String left, String right, ColumnRule rule) {
+        if (left.equals(right)) {
+            return false;
+        }
+        if (rule.type() == ColumnRule.Type.TEXT) {
+            return true;
+        }
+        if (isInvalidAmount(left) || isInvalidAmount(right)) {
+            return false; // reported by findInvalidAmounts, not as a difference
+        }
+        Optional<BigDecimal> leftAmount = Amounts.parse(left);
+        Optional<BigDecimal> rightAmount = Amounts.parse(right);
+        if (leftAmount.isEmpty() || rightAmount.isEmpty()) {
+            return true; // one side is empty and the other has an amount
+        }
+        return !Amounts.areEqual(leftAmount.get(), rightAmount.get(), rule.tolerance());
+    }
+
+    /** Checks every row, so a bad amount is reported even if its record is in only one file. */
+    private List<InvalidAmount> findInvalidAmounts(
+            KeyIndex index, List<ColumnRule> rules, Function<ColumnRule, String> columnOf) {
+        List<String> columns = rules.stream()
+                .filter(rule -> rule.type() == ColumnRule.Type.AMOUNT)
+                .map(columnOf)
+                .distinct()
+                .toList();
+        List<InvalidAmount> invalid = new ArrayList<>();
+        for (String column : columns) {
+            int position = index.table().columnIndex(column);
+            for (CsvRow row : index.table().rows()) {
+                String value = row.values().get(position);
+                if (isInvalidAmount(value)) {
+                    invalid.add(new InvalidAmount(index.keyOf(row), row.number(), column, value));
+                }
+            }
+        }
+        return List.copyOf(invalid);
+    }
+
+    /** An empty value is a missing amount, not an invalid one. */
+    private boolean isInvalidAmount(String value) {
+        return !value.isEmpty() && Amounts.parse(value).isEmpty();
     }
 }
