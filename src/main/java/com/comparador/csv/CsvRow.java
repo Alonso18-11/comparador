@@ -13,7 +13,7 @@ public record CsvRow(long number, List<String> values) {
         values = List.copyOf(values);
     }
 
-    boolean isEmpty() {
+    public boolean isEmpty() {
         return values.stream().allMatch(String::isEmpty);
     }
 }

@@ -1,0 +1,42 @@
+package com.comparador.compare;
+
+import com.comparador.csv.CsvRow;
+import com.comparador.csv.CsvTable;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Counts and adds up every row with data, including duplicate and empty keys, so the totals are the ones
+ * a spreadsheet would show. Empty and invalid amounts are not added; invalid ones are reported apart.
+ */
+class TotalsCalculator {
+
+    Totals calculate(CsvTable left, CsvTable right, Optional<TotalColumns> columns, List<ColumnRule> rules) {
+        return new Totals(count(left), count(right), columns.map(names -> new Totals.Sums(
+                sum(left, names.left()), sum(right, names.right()), toleranceFor(names, rules))));
+    }
+
+    private long count(CsvTable table) {
+        return table.rows().stream().filter(row -> !row.isEmpty()).count();
+    }
+
+    private BigDecimal sum(CsvTable table, String column) {
+        int position = table.columnIndex(column);
+        BigDecimal sum = BigDecimal.ZERO;
+        for (CsvRow row : table.rows()) {
+            sum = sum.add(Amounts.parse(row.values().get(position)).orElse(BigDecimal.ZERO));
+        }
+        return sum;
+    }
+
+    /** Uses the tolerance configured to compare those same columns, or the default one. */
+    private BigDecimal toleranceFor(TotalColumns columns, List<ColumnRule> rules) {
+        return rules.stream()
+                .filter(rule -> rule.type() == ColumnRule.Type.AMOUNT)
+                .filter(rule -> rule.left().equals(columns.left()) && rule.right().equals(columns.right()))
+                .map(ColumnRule::tolerance)
+                .findFirst()
+                .orElse(ColumnRule.DEFAULT_TOLERANCE);
+    }
+}

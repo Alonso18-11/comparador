@@ -6,11 +6,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /** Compares the records of two files. */
 public class RecordComparator {
 
+    private final TotalsCalculator totalsCalculator = new TotalsCalculator();
+
+    /** Compares without adding up any column. */
     public ComparisonResult compare(KeyIndex left, KeyIndex right, List<ColumnRule> rules) {
+        return compare(left, right, rules, Optional.empty());
+    }
+
+    public ComparisonResult compare(
+            KeyIndex left, KeyIndex right, List<ColumnRule> rules, Optional<TotalColumns> totalColumns) {
         List<RecordKey> inBoth = left.uniqueRows().keySet().stream()
                 .filter(right.uniqueRows()::containsKey)
                 .toList();
@@ -21,8 +30,9 @@ public class RecordComparator {
                 missingFrom(left, right),
                 inBoth,
                 findDifferences(left, right, inBoth, rules),
-                findInvalidAmounts(left, rules, ColumnRule::left),
-                findInvalidAmounts(right, rules, ColumnRule::right));
+                findInvalidAmounts(left, amountColumns(rules, ColumnRule::left, totalColumns.map(TotalColumns::left))),
+                findInvalidAmounts(right, amountColumns(rules, ColumnRule::right, totalColumns.map(TotalColumns::right))),
+                totalsCalculator.calculate(left.table(), right.table(), totalColumns, rules));
     }
 
     /** A key duplicated in the other file is not missing: it is already reported there as a duplicate. */
@@ -67,14 +77,17 @@ public class RecordComparator {
         return !Amounts.areEqual(leftAmount.get(), rightAmount.get(), rule.tolerance());
     }
 
-    /** Checks every row, so a bad amount is reported even if its record is in only one file. */
-    private List<InvalidAmount> findInvalidAmounts(
-            KeyIndex index, List<ColumnRule> rules, Function<ColumnRule, String> columnOf) {
-        List<String> columns = rules.stream()
+    /** Columns of one file that must hold amounts: the ones compared as amounts and the one added up. */
+    private List<String> amountColumns(
+            List<ColumnRule> rules, Function<ColumnRule, String> columnOf, Optional<String> totalColumn) {
+        Stream<String> compared = rules.stream()
                 .filter(rule -> rule.type() == ColumnRule.Type.AMOUNT)
-                .map(columnOf)
-                .distinct()
-                .toList();
+                .map(columnOf);
+        return Stream.concat(compared, totalColumn.stream()).distinct().toList();
+    }
+
+    /** Checks every row, so a bad amount is reported even if its record is in only one file. */
+    private List<InvalidAmount> findInvalidAmounts(KeyIndex index, List<String> columns) {
         List<InvalidAmount> invalid = new ArrayList<>();
         for (String column : columns) {
             int position = index.table().columnIndex(column);

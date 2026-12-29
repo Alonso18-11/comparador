@@ -13,6 +13,7 @@ import java.util.List;
  * @param differences values that do not match, for keys in both files
  * @param invalidAmountsLeft values of the left file that should be amounts and are not
  * @param invalidAmountsRight values of the right file that should be amounts and are not
+ * @param totals number of records and sum of amounts of each file
  */
 public record ComparisonResult(
         KeyIndex left,
@@ -22,13 +23,15 @@ public record ComparisonResult(
         List<RecordKey> inBoth,
         List<ValueDifference> differences,
         List<InvalidAmount> invalidAmountsLeft,
-        List<InvalidAmount> invalidAmountsRight) {
+        List<InvalidAmount> invalidAmountsRight,
+        Totals totals) {
 
     /** True means CUADRA, false means NO CUADRA. */
     public boolean matches() {
         return onlyInLeft.isEmpty()
                 && onlyInRight.isEmpty()
                 && differences.isEmpty()
+                && totals.match()
                 && !hasDataErrors();
     }
 
