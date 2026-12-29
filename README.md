@@ -4,7 +4,7 @@ Herramienta de línea de comandos que compara dos archivos CSV e indica si **CUA
 
 Automatiza una tarea común de QA: confirmar que un archivo nuevo coincide con el original, o que un archivo no cambió después de un pase a producción.
 
-> **Estado:** en construcción. Por ahora solo existe la base del proyecto; todavía no compara archivos.
+> **Estado:** en construcción. Ya lee archivos CSV con separador, codificación y cabecera configurables; todavía no los compara.
 > El comportamiento previsto está en [docs/SPEC.md](docs/SPEC.md).
 
 ## Requisitos
