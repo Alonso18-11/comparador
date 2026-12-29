@@ -19,15 +19,21 @@ Los identificadores se comparan siempre como texto: `04172893` y `4172893` son d
 ## Requisitos
 
 - Java 17 o superior
-- Maven 3.9 o superior
+
+No hace falta instalar Maven: el proyecto incluye Maven Wrapper, que descarga la versión correcta la primera vez.
 
 ## Compilar y probar
 
+En Windows (PowerShell), desde la carpeta del proyecto:
+
 ```
-mvn package
+.\mvnw.cmd test
+.\mvnw.cmd package
 ```
 
-Corre las pruebas y genera `target/comparador.jar`. Para correr solo las pruebas: `mvn test`.
+`test` corre las pruebas. `package` también las corre y además genera `target/comparador.jar`.
+
+En CMD se puede escribir `mvnw.cmd test`; en Linux o macOS, `./mvnw test`.
 
 ## Ejecutar
 
