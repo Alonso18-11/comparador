@@ -1,0 +1,23 @@
+# Datos inventados. Ejecutar desde la carpeta del proyecto:
+#   java -jar target/comparador.jar examples/example-collections.yml
+name: "Cobranzas"
+left:
+  path: "examples/collections-report.csv"
+  firstRow: 4                    # las tres primeras filas son el título
+  dateFormat: "dd/MM/yyyy"
+right:
+  path: "examples/collections.csv"   # perdió los ceros iniciales
+  delimiter: ";"
+key:                             # un cliente tiene varios pagos
+  left: ["DNI/RUC", "FECHA PAGO"]
+  right: ["DOCUMENTO", "FEC_PAGO"]
+  types: ["text", "date"]        # la fecha se escribe distinto en cada lado
+compare:
+  - left: "MONTO"
+    right: "IMPORTE"
+    type: amount
+totals:
+  left: "MONTO"
+  right: "IMPORTE"
+report:
+  path: "reports/"

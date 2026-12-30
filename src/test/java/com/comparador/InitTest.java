@@ -375,6 +375,25 @@ class InitTest {
     }
 
     @Test
+    @DisplayName("SPEC 112: the client is part of the key even if no date is repeated")
+    void addsTheClientToTheDate() throws IOException {
+        String draft = init("examples/collections-report.csv", "examples/collections.csv");
+
+        assertTrue(draft.contains("  left: [\"DNI/RUC\", \"FECHA PAGO\"]\n"), draft);
+        assertTrue(draft.contains("# Ceros iniciales perdidos: 3 registros."), draft);
+        ComparisonResult result = compare(draft);
+        assertSameResult("example-collections.yml", result);
+        assertEquals(3, result.lostZeros().size());
+    }
+
+    @Test
+    void aDateIsEnoughForADailyReport() throws IOException {
+        String file = write("left.csv", "FECHA,ESTADO,MONTO\n15/01/2026,OK,1.50\n16/01/2026,OK,2.50\n17/01/2026,MAL,3.50\n");
+
+        assertTrue(init(file, file).contains("key:\n  left: [\"FECHA\"]\n  right: [\"FECHA\"]\n  types: [\"date\"]\n"));
+    }
+
+    @Test
     void prefersKeyWithoutDates() throws IOException {
         String file = write("left.csv", "FECHA,DNI\n15/01/2026,01\n16/01/2026,02\n");
 

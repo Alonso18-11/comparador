@@ -83,4 +83,18 @@ class ExampleTest {
                 result.differences().stream().map(difference -> difference.key()).toList());
         assertEquals(8, result.equivalents());
     }
+
+    @Test
+    void collectionsExampleHasLostZerosAndDatesInTheKey() {
+        ComparisonResult result =
+                new FileComparison().run(new ConfigReader().read(Path.of("examples", "example-collections.yml")));
+
+        assertFalse(result.matches());
+        assertEquals(List.of(new RecordKey(List.of("33218840", "2026-02-20"))), result.onlyInLeft());
+        assertEquals(List.of(new RecordKey(List.of("52011873", "2026-02-22"))), result.onlyInRight());
+        assertEquals(3, result.lostZeros().size());
+        assertEquals(3, result.inBoth().size());
+        assertEquals(List.of(new RecordKey(List.of("06051236", "2026-02-05"))),
+                result.differences().stream().map(difference -> difference.key()).toList());
+    }
 }

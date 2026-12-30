@@ -235,6 +235,36 @@ Diferencia,31860427 | 2,,ESTADO / EST,PENDIENTE,PAG
 
 `PENDIENTE` contra `PAG` sí es una diferencia real: no están en el mismo grupo de valores equivalentes.
 
+## Ejemplo: DNI sin ceros y varios pagos por cliente
+
+[collections.csv](examples/collections.csv) perdió los ceros iniciales de los DNI y escribe las fechas como `2026 - 01 - 05`. Cada cliente tiene varios pagos, así que la clave es el cliente más la fecha:
+
+```
+java -jar target/comparador.jar examples/example-collections.yml
+```
+
+```
+                                  Izquierda            Derecha
+Registros                                 7                  7
+Suma de montos                      4651.30            4291.30
+Solo en este lado                         1                  1
+...
+Claves comparadas                         3
+Ceros iniciales perdidos                  3
+Diferencias                               1
+
+Resultado: NO CUADRA
+```
+
+La diferencia está en un registro que además perdió el cero:
+
+```
+Cero inicial perdido,06051236 | 2026-02-05,,,06051236 | 2026-02-05,6051236 | 2026-02-05
+Diferencia,06051236 | 2026-02-05,,MONTO / IMPORTE,150.00,105.00
+```
+
+`init` propone esta misma configuración a partir de los dos archivos.
+
 ## Configuración
 
 ```yaml

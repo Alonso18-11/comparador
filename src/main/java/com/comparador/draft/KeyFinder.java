@@ -47,18 +47,42 @@ class KeyFinder {
         List<Pair> pairs = findPairs();
         List<Key> complete = new ArrayList<>();
         for (int size = 1; size <= MAX_KEY_COLUMNS; size++) {
-            List<Key> keys = new ArrayList<>();
-            addCombinations(pairs, 0, size, List.of(), keys);
+            List<Key> keys = combinations(pairs, size);
             // A key repeated in both sides is not an error of the data: another column is missing in it.
             Optional<Key> best = best(keys.stream().filter(key -> !key.repeatedInBoth()).toList());
             if (best.isPresent()) {
-                return best;
+                return best.get().columns().stream().allMatch(this::isDate)
+                        ? withIdentifier(combinations(pairs, size + 1)).or(() -> best)
+                        : best;
             }
             if (complete.isEmpty()) {
                 best(keys).ifPresent(complete::add);
             }
         }
         return complete.stream().findFirst();
+    }
+
+    /**
+     * In a small file the dates may not be repeated by chance, but what identifies a payment is also its client.
+     * A report with one row for each day does not have such a column, and there the date is enough.
+     */
+    private Optional<Key> withIdentifier(List<Key> keys) {
+        return best(keys.stream().filter(key -> !key.repeatedInBoth())
+                .filter(key -> key.columns().stream().anyMatch(pair -> !isDate(pair) && hasCodes(pair))).toList());
+    }
+
+    private boolean isDate(Pair pair) {
+        return left.isDate(pair.left()) && right.isDate(pair.right());
+    }
+
+    private boolean hasCodes(Pair pair) {
+        return FormatDetector.mostly(left.filled.get(pair.left()), value -> value.chars().anyMatch(Character::isDigit));
+    }
+
+    private List<Key> combinations(List<Pair> pairs, int size) {
+        List<Key> keys = new ArrayList<>();
+        addCombinations(pairs, 0, size, List.of(), keys);
+        return keys;
     }
 
     /** Pairs of columns that share at least half of their values. */
