@@ -137,7 +137,9 @@ public class RecordComparator {
 
     private List<InvalidValue> findInvalidDates(
             KeyIndex index, List<ColumnRule> rules, Function<ColumnRule, String> columnOf) {
-        return findInvalid(index, columnsOf(rules, ColumnRule.Type.DATE, columnOf),
+        Stream<String> columns = Stream.concat(
+                index.keyReader().dateColumns().stream(), columnsOf(rules, ColumnRule.Type.DATE, columnOf));
+        return findInvalid(index, columns,
                 dateParser(index.table().format()));
     }
 

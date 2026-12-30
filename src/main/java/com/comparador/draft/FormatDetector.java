@@ -80,11 +80,11 @@ class FormatDetector {
     }
 
     private static boolean isIso(String value) {
-        return ISO.matcher(value).matches();
+        return ISO.matcher(Dates.withoutInnerSpaces(value)).matches();
     }
 
     static boolean looksLikeDate(String value) {
-        return DATE_SHAPE.matcher(value).matches() || JOINED_DATE.matcher(value).matches();
+        return DATE_SHAPE.matcher(Dates.withoutInnerSpaces(value)).matches() || JOINED_DATE.matcher(value).matches();
     }
 
     /** A number with leading zeros is a code. */

@@ -19,6 +19,9 @@ public final class Dates {
     private static final Pattern WITH_TIME = Pattern.compile(
             "(\\S+)(?:T| +)(?:[01]?\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?");
 
+    /** Some reports leave spaces between the parts: 2026 - 03 - 05. */
+    private static final Pattern SPACED_SEPARATOR = Pattern.compile("[\\s\u00A0]*([/.-])[\\s\u00A0]*");
+
     private final DateTimeFormatter formatter;
 
     public Dates(String format) {
@@ -31,10 +34,15 @@ public final class Dates {
         return VALID_FORMAT.matcher(format).matches();
     }
 
+    public static String withoutInnerSpaces(String text) {
+        return SPACED_SEPARATOR.matcher(text).replaceAll("$1");
+    }
+
     /** Empty result if the text is not a date in the expected format, or if that day does not exist. */
     public Optional<LocalDate> parse(String text) {
-        Matcher withTime = WITH_TIME.matcher(text);
-        String date = withTime.matches() ? withTime.group(1) : text;
+        String compact = withoutInnerSpaces(text);
+        Matcher withTime = WITH_TIME.matcher(compact);
+        String date = withTime.matches() ? withTime.group(1) : compact;
         try {
             return Optional.of(ISO.matcher(date).matches()
                     ? LocalDate.parse(date)

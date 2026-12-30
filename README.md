@@ -342,6 +342,16 @@ Con `type: date`, `05/03/2026` y `2026-03-05` son iguales, y la hora se ignora. 
 - `dd/MM/yyyy` exige dos dígitos. Si el reporte trae `5/3/2026`, usa `d/M/yyyy`.
 - El formato `2026-03-05` se acepta siempre.
 - Una fecha que no existe, como `31/02/2026`, se reporta como "Fecha inválida".
+- Los espacios alrededor de los separadores se ignoran: `2026 - 03 - 05` es `2026-03-05`.
+
+Si un registro se identifica con una fecha, por ejemplo un cliente con varios pagos, indícalo con `types`. Sin él, toda la clave se compara como texto:
+
+```yaml
+key:
+  left: ["DNI", "FECHA"]
+  right: ["DOCUMENTO", "FEC_PAGO"]
+  types: ["text", "date"]   # uno por columna
+```
 
 ### Comparar contra una query
 

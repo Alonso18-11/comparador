@@ -61,7 +61,8 @@ public class SummaryReport {
                 result.left().emptyKeyRowNumbers().size(), result.right().emptyKeyRowNumbers().size()));
         text.append(String.format(sidesFormat, "Montos inválidos",
                 result.invalidAmountsLeft().size(), result.invalidAmountsRight().size()));
-        if (config.rules().stream().anyMatch(rule -> rule.type() == ColumnRule.Type.DATE)) {
+        if (config.keyTypes().contains(ColumnRule.Type.DATE)
+                || config.rules().stream().anyMatch(rule -> rule.type() == ColumnRule.Type.DATE)) {
             text.append(String.format(sidesFormat, "Fechas inválidas",
                     result.invalidDatesLeft().size(), result.invalidDatesRight().size()));
         }

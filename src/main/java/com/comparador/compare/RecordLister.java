@@ -55,7 +55,7 @@ public class RecordLister {
             boolean listed = left.uniqueRows().containsKey(key) && right.uniqueRows().containsKey(key)
                     || pairedWithoutZeros.contains(key);
             if (!listed) {
-                problems.add(line(statusAlone(key, right, left, RecordStatus.ONLY_IN_RIGHT), key, null, row));
+                problems.add(line(statusAlone(row, right, left, RecordStatus.ONLY_IN_RIGHT), key, null, row));
             }
         }
         problems.addAll(equal);
@@ -66,12 +66,16 @@ public class RecordLister {
         RecordKey key = left.keyOf(row);
         DataRow match = left.uniqueRows().containsKey(key) ? right.uniqueRows().get(lostZeros.getOrDefault(key, key)) : null;
         return match == null
-                ? line(statusAlone(key, left, right, RecordStatus.ONLY_IN_LEFT), key, row, null)
+                ? line(statusAlone(row, left, right, RecordStatus.ONLY_IN_LEFT), key, row, null)
                 : line(statusOfPair(key, row, match), key, row, match);
     }
 
     /** A key duplicated in the other side is not missing there, but it could not be compared either. */
-    private RecordStatus statusAlone(RecordKey key, KeyIndex own, KeyIndex other, RecordStatus missing) {
+    private RecordStatus statusAlone(DataRow row, KeyIndex own, KeyIndex other, RecordStatus missing) {
+        if (own.invalidKeyRowNumbers().contains(row.number())) {
+            return RecordStatus.INVALID_VALUE;
+        }
+        RecordKey key = own.keyOf(row);
         if (key.isEmpty()) {
             return RecordStatus.EMPTY_KEY;
         }

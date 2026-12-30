@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -59,7 +60,7 @@ public class ConfigReader {
         ConfigSection root = new ConfigSection(file, "", parse(file))
                 .allowOnly(Set.of("name", "left", "right", "key", "compare", "totals", "report"));
 
-        ConfigSection key = root.requiredSection("key", SIDES);
+        ConfigSection key = root.requiredSection("key", Set.of("left", "right", "types"));
         List<String> leftKey = key.requiredTextList("left");
         List<String> rightKey = key.requiredTextList("right");
         if (leftKey.size() != rightKey.size()) {
@@ -73,12 +74,29 @@ public class ConfigReader {
                 readSource(root, "right"),
                 leftKey,
                 rightKey,
+                readKeyTypes(key, leftKey.size()),
                 root.sections("compare", Set.of("left", "right", "type", "tolerance", "equivalents")).stream()
                         .map(this::readRule)
                         .toList(),
                 readTotals(root),
                 readPath(report, "path"),
                 readBoolean(report, "excel").orElse(false));
+    }
+
+    /** Always text if the option is missing: an identifier must keep its leading zeros. */
+    private List<ColumnRule.Type> readKeyTypes(ConfigSection key, int columns) {
+        if (!key.has("types")) {
+            return Collections.nCopies(columns, ColumnRule.Type.TEXT);
+        }
+        List<ColumnRule.Type> types = key.textList("types").stream().map(type -> switch (type) {
+            case "text" -> ColumnRule.Type.TEXT;
+            case "date" -> ColumnRule.Type.DATE;
+            default -> throw key.error("types", "solo admite text y date.");
+        }).toList();
+        if (types.size() != columns) {
+            throw key.error("types", "debe tener un tipo por cada columna de la clave: " + columns + ".");
+        }
+        return types;
     }
 
     private List<TotalColumns> readTotals(ConfigSection root) {

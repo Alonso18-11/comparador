@@ -18,8 +18,8 @@ public class FileComparison {
         DataTable rightTable = config.right().read();
         requireRecords(leftTable, rightTable);
 
-        KeyIndex left = indexer.index(leftTable, config.leftKey());
-        KeyIndex right = indexer.index(rightTable, config.rightKey());
+        KeyIndex left = indexer.index(leftTable, config.leftKey(), config.keyTypes());
+        KeyIndex right = indexer.index(rightTable, config.rightKey(), config.keyTypes());
         return comparator.compare(left, right, config.rules(), config.totals());
     }
 

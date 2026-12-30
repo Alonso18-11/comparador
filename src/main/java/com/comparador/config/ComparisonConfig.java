@@ -4,11 +4,13 @@ import com.comparador.compare.ColumnRule;
 import com.comparador.compare.TotalColumns;
 import com.comparador.data.TableSource;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 
 /**
  * Everything needed to run one comparison, already validated.
  *
+ * @param keyTypes how each column of the key is compared: as text or as a date
  * @param excelReport true to also write the result in Excel, with data of every record
  */
 public record ComparisonConfig(
@@ -17,6 +19,7 @@ public record ComparisonConfig(
         TableSource right,
         List<String> leftKey,
         List<String> rightKey,
+        List<ColumnRule.Type> keyTypes,
         List<ColumnRule> rules,
         List<TotalColumns> totals,
         Path reportDirectory,
@@ -25,6 +28,7 @@ public record ComparisonConfig(
     public ComparisonConfig(
             String name, TableSource left, TableSource right, List<String> leftKey, List<String> rightKey,
             List<ColumnRule> rules, List<TotalColumns> totals, Path reportDirectory) {
-        this(name, left, right, leftKey, rightKey, rules, totals, reportDirectory, false);
+        this(name, left, right, leftKey, rightKey, Collections.nCopies(leftKey.size(), ColumnRule.Type.TEXT), rules,
+                totals, reportDirectory, false);
     }
 }
