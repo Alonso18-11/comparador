@@ -19,7 +19,7 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 | 3 | Leer Excel `.xlsx`, comparar fechas y aceptar montos con separador de miles | **Terminada** (sección 9) |
 | 4 | Filas que no son registros, totales de varias columnas y resultado en Excel | **Terminada** (sección 10) |
 | 5 | Generar la configuración, CSV irregulares, valores equivalentes y varias hojas | **Terminada** (sección 11) |
-| 6 | Ceros iniciales perdidos, fechas en la clave y mejoras de `init` | **Hacer ahora** (sección 12) |
+| 6 | Ceros iniciales perdidos, fechas en la clave y mejoras de `init` | **Terminada** (sección 12) |
 | 7 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
