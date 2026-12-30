@@ -34,7 +34,7 @@ public class ConfigReader {
     private static final Set<String> CSV_OPTIONS =
             Set.of("type", "path", "delimiter", "encoding", "header", "firstRow", "totalLabel", "skipRows",
                     "thousandsSeparator", "dateFormat");
-    private static final Set<String> EXCEL_OPTIONS = Set.of("type", "path", "sheet", "firstRow", "header",
+    private static final Set<String> EXCEL_OPTIONS = Set.of("type", "path", "sheet", "sheets", "firstRow", "header",
             "totalLabel", "skipRows", "thousandsSeparator", "dateFormat");
     private static final Set<String> QUERY_OPTIONS =
             Set.of("type", "url", "user", "passwordEnv", "queryFile", "thousandsSeparator", "dateFormat");
@@ -148,7 +148,22 @@ public class ConfigReader {
                 source.text("firstRow").map(text -> readFirstRow(source, text)).orElse(defaults.firstRow()),
                 readBoolean(source, "header").orElse(defaults.header()),
                 source.text("totalLabel"),
-                source.textList("skipRows"));
+                source.textList("skipRows"),
+                readSheets(source));
+    }
+
+    private List<String> readSheets(ConfigSection source) {
+        List<String> sheets = source.oneOrMoreTexts("sheets");
+        if (!sheets.isEmpty() && source.text("sheet").isPresent()) {
+            throw source.error("sheets", "no se puede usar junto con 'sheet'.");
+        }
+        if (sheets.size() > 1 && sheets.contains(ExcelSource.ALL_SHEETS)) {
+            throw source.error("sheets", "debe ser \"*\" para leer todas las hojas, o una lista de nombres.");
+        }
+        if (sheets.stream().map(String::toLowerCase).distinct().count() < sheets.size()) {
+            throw source.error("sheets", "tiene una hoja repetida.");
+        }
+        return sheets;
     }
 
     private int readFirstRow(ConfigSection source, String text) {

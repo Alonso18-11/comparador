@@ -6,8 +6,12 @@ import com.comparador.compare.KeyIndex;
 import com.comparador.compare.TotalColumns;
 import com.comparador.compare.Totals;
 import com.comparador.config.ComparisonConfig;
+import com.comparador.data.DataTable;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
 
 /** Short result for the console and for evidence. Only quantities and totals: it never shows keys. */
@@ -22,6 +26,8 @@ public class SummaryReport {
         int width = totals.sums().stream()
                 .mapToInt(sums -> sumLabel(sums, totals).length())
                 .reduce(LABEL_WIDTH, Math::max);
+        Map<String, String[]> sheets = recordsBySheet(result);
+        width = sheets.keySet().stream().mapToInt(String::length).reduce(width, Math::max);
         String sidesFormat = "%-" + width + "s %18s %18s%n";
         String countFormat = "%-" + width + "s %18s%n";
         StringBuilder text = new StringBuilder();
@@ -32,6 +38,7 @@ public class SummaryReport {
 
         text.append(String.format(sidesFormat, "", "Izquierda", "Derecha"));
         text.append(String.format(sidesFormat, "Registros", totals.leftCount(), totals.rightCount()));
+        sheets.forEach((label, counts) -> text.append(String.format(sidesFormat, label, counts[0], counts[1])));
         OptionalInt leftSkipped = result.left().table().skippedRows();
         OptionalInt rightSkipped = result.right().table().skippedRows();
         if (leftSkipped.isPresent() || rightSkipped.isPresent()) {
@@ -68,6 +75,19 @@ public class SummaryReport {
         }
         text.append(String.format("Resultado: %s%n", result.matches() ? "CUADRA" : "NO CUADRA"));
         return text.toString();
+    }
+
+    /** One line for each sheet, if a side was made of several. A sheet of the same name in both shares its line. */
+    private Map<String, String[]> recordsBySheet(ComparisonResult result) {
+        Map<String, String[]> lines = new LinkedHashMap<>();
+        List<DataTable> sides = List.of(result.left().table(), result.right().table());
+        for (int side = 0; side < sides.size(); side++) {
+            for (DataTable.SheetRecords sheet : sides.get(side).sheets()) {
+                lines.computeIfAbsent("  Hoja " + sheet.name(), label -> new String[] {"", ""})[side] =
+                        String.valueOf(sheet.records());
+            }
+        }
+        return lines;
     }
 
     private int duplicates(KeyIndex index) {

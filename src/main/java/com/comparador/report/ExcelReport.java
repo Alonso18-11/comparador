@@ -7,6 +7,7 @@ import com.comparador.compare.RecordLine;
 import com.comparador.compare.RecordLister;
 import com.comparador.compare.RecordStatus;
 import com.comparador.config.ComparisonConfig;
+import com.comparador.data.DataTable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
@@ -15,6 +16,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalLong;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -43,7 +45,7 @@ class ExcelReport {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook();
                 OutputStream out = Files.newOutputStream(file, StandardOpenOption.CREATE_NEW)) {
             writeSummary(workbook.createSheet("Resumen"), summary);
-            writeRecords(workbook.createSheet("Registros"), config, lines, problemStyle(workbook));
+            writeRecords(workbook.createSheet("Registros"), config, result, lines, problemStyle(workbook));
             workbook.write(out);
         }
     }
@@ -79,7 +81,9 @@ class ExcelReport {
         }
     }
 
-    private void writeRecords(Sheet sheet, ComparisonConfig config, List<RecordLine> lines, CellStyle problemStyle) {
+    private void writeRecords(
+            Sheet sheet, ComparisonConfig config, ComparisonResult result, List<RecordLine> lines,
+            CellStyle problemStyle) {
         List<String> header = header(config);
         Row headerRow = sheet.createRow(0);
         for (int column = 0; column < header.size(); column++) {
@@ -90,7 +94,7 @@ class ExcelReport {
         sheet.setAutoFilter(new CellRangeAddress(0, lines.size(), 0, header.size() - 1));
 
         for (int i = 0; i < lines.size(); i++) {
-            writeRecord(sheet.createRow(i + 1), lines.get(i), problemStyle);
+            writeRecord(sheet.createRow(i + 1), lines.get(i), result, problemStyle);
         }
     }
 
@@ -111,14 +115,23 @@ class ExcelReport {
         return header;
     }
 
-    private void writeRecord(Row row, RecordLine line, CellStyle problemStyle) {
+    private void writeRecord(Row row, RecordLine line, ComparisonResult result, CellStyle problemStyle) {
         addText(row, text(line.status()));
         line.key().values().forEach(value -> addText(row, value));
-        line.leftRow().ifPresentOrElse(number -> addCell(row).setCellValue(number), () -> addCell(row));
-        line.rightRow().ifPresentOrElse(number -> addCell(row).setCellValue(number), () -> addCell(row));
+        addRowNumber(row, line.leftRow(), result.left().table());
+        addRowNumber(row, line.rightRow(), result.right().table());
         for (RecordLine.Pair pair : line.values()) {
             addValue(row, pair.left(), problemStyle);
             addValue(row, pair.right(), problemStyle);
+        }
+    }
+
+    private void addRowNumber(Row row, OptionalLong number, DataTable table) {
+        Cell cell = addCell(row);
+        if (number.isPresent() && table.sheets().isEmpty()) {
+            cell.setCellValue(number.getAsLong());
+        } else if (number.isPresent()) {
+            cell.setCellValue(table.rowLabel(number.getAsLong()));
         }
     }
 

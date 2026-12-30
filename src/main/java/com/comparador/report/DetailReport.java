@@ -26,38 +26,40 @@ class DetailReport {
         }
         addKeyErrors(lines, "izquierda", result.left());
         addKeyErrors(lines, "derecha", result.right());
-        addInvalidLeft(lines, "Monto inválido", result.invalidAmountsLeft());
-        addInvalidRight(lines, "Monto inválido", result.invalidAmountsRight());
-        addInvalidLeft(lines, "Fecha inválida", result.invalidDatesLeft());
-        addInvalidRight(lines, "Fecha inválida", result.invalidDatesRight());
+        addInvalidLeft(lines, "Monto inválido", result.invalidAmountsLeft(), result.left());
+        addInvalidRight(lines, "Monto inválido", result.invalidAmountsRight(), result.right());
+        addInvalidLeft(lines, "Fecha inválida", result.invalidDatesLeft(), result.left());
+        addInvalidRight(lines, "Fecha inválida", result.invalidDatesRight(), result.right());
         return lines;
     }
 
     private void addMissing(List<List<String>> lines, String type, List<RecordKey> keys, KeyIndex index) {
         for (RecordKey key : keys) {
-            lines.add(List.of(type, text(key), String.valueOf(index.uniqueRows().get(key).number()), "", "", ""));
+            lines.add(List.of(type, text(key), index.table().rowLabel(index.uniqueRows().get(key).number()), "", "", ""));
         }
     }
 
     private void addKeyErrors(List<List<String>> lines, String side, KeyIndex index) {
         index.duplicateRowNumbers().forEach((key, rows) -> lines.add(List.of("Clave duplicada en " + side,
-                text(key), rows.stream().map(String::valueOf).collect(Collectors.joining(", ")), "", "", "")));
+                text(key), rows.stream().map(index.table()::rowLabel).collect(Collectors.joining(", ")), "", "", "")));
         for (long row : index.emptyKeyRowNumbers()) {
-            lines.add(List.of("Clave vacía en " + side, "", String.valueOf(row), "", "", ""));
+            lines.add(List.of("Clave vacía en " + side, "", index.table().rowLabel(row), "", "", ""));
         }
     }
 
-    private void addInvalidLeft(List<List<String>> lines, String type, List<InvalidValue> values) {
+    private void addInvalidLeft(
+            List<List<String>> lines, String type, List<InvalidValue> values, KeyIndex index) {
         for (InvalidValue invalid : values) {
             lines.add(List.of(type + " en izquierda", text(invalid.key()),
-                    String.valueOf(invalid.rowNumber()), invalid.column(), invalid.value(), ""));
+                    index.table().rowLabel(invalid.rowNumber()), invalid.column(), invalid.value(), ""));
         }
     }
 
-    private void addInvalidRight(List<List<String>> lines, String type, List<InvalidValue> values) {
+    private void addInvalidRight(
+            List<List<String>> lines, String type, List<InvalidValue> values, KeyIndex index) {
         for (InvalidValue invalid : values) {
             lines.add(List.of(type + " en derecha", text(invalid.key()),
-                    String.valueOf(invalid.rowNumber()), invalid.column(), "", invalid.value()));
+                    index.table().rowLabel(invalid.rowNumber()), invalid.column(), "", invalid.value()));
         }
     }
 

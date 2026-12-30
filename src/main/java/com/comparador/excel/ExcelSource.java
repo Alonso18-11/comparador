@@ -14,13 +14,23 @@ import java.util.Optional;
  * @param header true if that row has the column names
  * @param totalLabel text at the start of the totals row, which is not a record and must be the last one
  * @param skipRows texts at the start of other rows that are not records, wherever they are
+ * @param sheets names of the sheets to read as a single table, or only {@link #ALL_SHEETS}; empty to read one
  */
 public record ExcelSource(
         Path path, Optional<String> sheet, int firstRow, boolean header, Optional<String> totalLabel,
-        List<String> skipRows) implements TableSource {
+        List<String> skipRows, List<String> sheets) implements TableSource {
+
+    /** Excel does not allow this character in the name of a sheet. */
+    public static final String ALL_SHEETS = "*";
 
     public ExcelSource {
         skipRows = List.copyOf(skipRows);
+        sheets = List.copyOf(sheets);
+    }
+
+    public ExcelSource(Path path, Optional<String> sheet, int firstRow, boolean header,
+            Optional<String> totalLabel, List<String> skipRows) {
+        this(path, sheet, firstRow, header, totalLabel, skipRows, List.of());
     }
 
     public ExcelSource(
@@ -45,6 +55,12 @@ public record ExcelSource(
 
     @Override
     public String label() {
+        if (sheets.contains(ALL_SHEETS)) {
+            return path + " (todas las hojas)";
+        }
+        if (!sheets.isEmpty()) {
+            return path + " (hojas " + String.join(", ", sheets) + ")";
+        }
         return path + sheet.map(name -> " (hoja " + name + ")").orElse("");
     }
 }

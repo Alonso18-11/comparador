@@ -40,14 +40,19 @@ import org.xml.sax.helpers.DefaultHandler;
 public class ExcelReader {
 
     public DataTable read(ExcelSource source) {
-        return toTable(readRows(source), source);
+        Map<String, List<DataRow>> sheets = readSheets(source);
+        return source.sheets().isEmpty() ? toTable(sheets.values().iterator().next(), source) : join(sheets, source);
     }
 
     /** Rows of the sheet that have data, from the first one of the source, with notes and totals. */
     public List<DataRow> readRows(ExcelSource source) {
+        return readSheets(source).values().iterator().next();
+    }
+
+    private Map<String, List<DataRow>> readSheets(ExcelSource source) {
         requireXlsx(source.path());
         try (OPCPackage file = OPCPackage.open(source.path().toFile(), PackageAccess.READ)) {
-            return readSheet(file, source);
+            return readSheets(file, source);
         } catch (ComparatorException e) {
             throw e;
         } catch (IOException | OpenXML4JException | SAXException | ParserConfigurationException
@@ -91,20 +96,76 @@ public class ExcelReader {
                 + " Excel .xlsx o estar bloqueado por otro programa. Prueba abrirlo en Excel y guardarlo de nuevo.", e);
     }
 
-    private List<DataRow> readSheet(OPCPackage file, ExcelSource source)
+    private Map<String, List<DataRow>> readSheets(OPCPackage file, ExcelSource source)
             throws IOException, OpenXML4JException, SAXException, ParserConfigurationException {
         XSSFReader reader = new XSSFReader(file);
         CellValues values = new CellValues(
                 new ReadOnlySharedStringsTable(file, false), reader.getStylesTable(), startsIn1904(reader));
-        SheetHandler handler = new SheetHandler(values, source.firstRow(), source.path());
-        try (InputStream sheet = file.getPart(findSheet(reader, source)).getInputStream()) {
-            parse(sheet, handler);
+        Map<String, List<DataRow>> rows = new LinkedHashMap<>();
+        for (Map.Entry<String, PackagePartName> entry : findSheets(reader, source).entrySet()) {
+            SheetHandler handler = new SheetHandler(values, source.firstRow(), source.path());
+            try (InputStream sheet = file.getPart(entry.getValue()).getInputStream()) {
+                parse(sheet, handler);
+            } catch (ComparatorException e) {
+                throw source.sheets().isEmpty() ? e : inSheet(entry.getKey(), e);
+            }
+            rows.put(entry.getKey(), handler.rows());
         }
-        return handler.rows();
+        return rows;
+    }
+
+    private ComparatorException inSheet(String sheet, ComparatorException e) {
+        return new ComparatorException("Hoja '" + sheet + "': " + e.getMessage(), e);
+    }
+
+    /** All the sheets must have the same columns: otherwise some values would not be compared. */
+    private DataTable join(Map<String, List<DataRow>> sheets, ExcelSource source) {
+        List<String> columns = null;
+        String firstSheet = null;
+        List<DataRow> rows = new ArrayList<>();
+        List<DataTable.SheetRecords> records = new ArrayList<>();
+        int skipped = 0;
+        for (Map.Entry<String, List<DataRow>> entry : sheets.entrySet()) {
+            DataTable table;
+            try {
+                table = toTable(entry.getValue(), source);
+            } catch (ComparatorException e) {
+                throw inSheet(entry.getKey(), e);
+            }
+            if (columns == null) {
+                columns = table.columns();
+                firstSheet = entry.getKey();
+            }
+            requireSameColumns(firstSheet, columns, entry.getKey(), table.columns(), source.path());
+
+            List<Integer> positions = columns.stream().map(table.columns()::indexOf).toList();
+            for (DataRow row : table.rows()) {
+                rows.add(new DataRow(DataTable.rowNumber(records.size(), row.number()),
+                        positions.stream().map(row.values()::get).toList()));
+            }
+            records.add(new DataTable.SheetRecords(entry.getKey(), table.rows().size()));
+            skipped += table.skippedRows().orElse(0);
+        }
+        return new DataTable("el archivo " + source.path(), columns, rows, ValueFormat.DEFAULT,
+                source.skipRows().isEmpty() ? OptionalInt.empty() : OptionalInt.of(skipped), records);
+    }
+
+    private void requireSameColumns(
+            String firstSheet, List<String> expected, String sheet, List<String> columns, Path path) {
+        List<String> missing = new ArrayList<>(expected);
+        columns.forEach(missing::remove);
+        List<String> extra = new ArrayList<>(columns);
+        expected.forEach(extra::remove);
+        if (!missing.isEmpty() || !extra.isEmpty()) {
+            throw new ComparatorException("La hoja '" + sheet + "' del archivo " + path
+                    + " no tiene las mismas columnas que la hoja '" + firstSheet + "'."
+                    + (missing.isEmpty() ? "" : " Le falta: " + String.join(", ", missing) + ".")
+                    + (extra.isEmpty() ? "" : " Le sobra: " + String.join(", ", extra) + "."));
+        }
     }
 
     /** Never chooses a sheet silently: comparing the wrong one could look like a valid result. */
-    private PackagePartName findSheet(XSSFReader reader, ExcelSource source)
+    private Map<String, PackagePartName> findSheets(XSSFReader reader, ExcelSource source)
             throws IOException, OpenXML4JException {
         Map<String, PackagePartName> sheets = new LinkedHashMap<>();
         XSSFReader.SheetIterator iterator = (XSSFReader.SheetIterator) reader.getSheetsData();
@@ -116,18 +177,39 @@ public class ExcelReader {
             }
         }
 
-        // Excel does not distinguish upper and lower case in sheet names.
+        if (source.sheets().contains(ExcelSource.ALL_SHEETS)) {
+            return sheets;
+        }
+        if (!source.sheets().isEmpty()) {
+            Map<String, PackagePartName> chosen = new LinkedHashMap<>();
+            for (String wanted : source.sheets()) {
+                String name = sheets.keySet().stream().filter(sheet -> isNamed(sheet, wanted)).findFirst()
+                        .orElseThrow(() -> missingSheet(source.path(), wanted, sheets.keySet()));
+                chosen.put(name, sheets.get(name));
+            }
+            return chosen;
+        }
         List<String> matches = sheets.keySet().stream()
-                .filter(name -> source.sheet().isEmpty() || name.strip().equalsIgnoreCase(source.sheet().get()))
+                .filter(name -> source.sheet().isEmpty() || isNamed(name, source.sheet().get()))
                 .toList();
         if (matches.size() == 1) {
-            return sheets.get(matches.get(0));
+            return Map.of(matches.get(0), sheets.get(matches.get(0)));
         }
-        throw new ComparatorException(source.sheet()
-                .map(name -> "El archivo " + source.path() + " no tiene una hoja llamada '" + name + "'.")
-                .orElse("El archivo " + source.path() + " tiene varias hojas. Indica cuál en 'sheet'"
-                        + " o, con init, después del nombre: reporte.xlsx#Hoja.")
-                + " Hojas: " + String.join(", ", sheets.keySet()));
+        throw source.sheet()
+                .map(name -> missingSheet(source.path(), name, sheets.keySet()))
+                .orElseGet(() -> new ComparatorException("El archivo " + source.path() + " tiene varias hojas."
+                        + " Indica cuál en 'sheet' o, con init, después del nombre: reporte.xlsx#Hoja."
+                        + " Hojas: " + String.join(", ", sheets.keySet())));
+    }
+
+    /** Excel does not distinguish upper and lower case in sheet names. */
+    private boolean isNamed(String sheet, String wanted) {
+        return sheet.strip().equalsIgnoreCase(wanted);
+    }
+
+    private ComparatorException missingSheet(Path path, String name, Set<String> sheets) {
+        return new ComparatorException("El archivo " + path + " no tiene una hoja llamada '" + name + "'."
+                + " Hojas: " + String.join(", ", sheets));
     }
 
     private boolean startsIn1904(XSSFReader reader)

@@ -106,6 +106,11 @@ class ConfigSection {
         return groups;
     }
 
+    /** For an option that can have one text or a list of them. */
+    List<String> oneOrMoreTexts(String option) {
+        return values.get(option) instanceof List<?> ? textList(option) : text(option).stream().toList();
+    }
+
     ConfigSection requiredSection(String option, Set<String> allowedOptions) {
         return requiredSection(option).allowOnly(allowedOptions);
     }

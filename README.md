@@ -270,6 +270,19 @@ left:
 
 `thousandsSeparator` y `dateFormat` también se pueden usar aquí y en una query.
 
+### Varias hojas como una sola tabla
+
+Si el reporte se reparte en hojas, por ejemplo una por mes, usa `sheets` en vez de `sheet`:
+
+```yaml
+left:
+  type: excel
+  path: "data/reporte.xlsx"
+  sheets: ["Enero", "Febrero"]   # o "*" para todas, también las ocultas
+```
+
+Las demás opciones se aplican a cada hoja. Todas deben tener las mismas columnas, aunque estén en otro orden. Los reportes muestran la hoja y la fila, como `Enero!24`, y el resumen cuenta los registros de cada una.
+
 ### Valores equivalentes
 
 Si cada lado escribe el mismo dato de otra forma, agrupa los valores que significan lo mismo:
