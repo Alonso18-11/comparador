@@ -115,6 +115,13 @@ class ConfigSection {
         return sections;
     }
 
+    /** For an option that can have one block or a list of them. */
+    List<ConfigSection> oneOrMoreSections(String option, Set<String> allowedOptions) {
+        return values.get(option) instanceof List<?>
+                ? sections(option, allowedOptions)
+                : section(option, allowedOptions).stream().toList();
+    }
+
     ComparatorException error(String option, String problem) {
         return new ComparatorException("Error en la configuración " + file + ": '" + locate(option) + "' " + problem);
     }

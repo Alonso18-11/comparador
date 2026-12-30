@@ -14,7 +14,6 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -35,8 +34,8 @@ class TotalsTest {
 
         assertEquals(3, totals.leftCount());
         assertEquals(4, totals.rightCount());
-        assertEquals(new BigDecimal("1587.52"), totals.sums().orElseThrow().left());
-        assertEquals(new BigDecimal("1898.42"), totals.sums().orElseThrow().right());
+        assertEquals(new BigDecimal("1587.52"), totals.sums().get(0).left());
+        assertEquals(new BigDecimal("1898.42"), totals.sums().get(0).right());
         assertFalse(totals.match());
     }
 
@@ -89,7 +88,7 @@ class TotalsTest {
         Totals totals = compare(index, index).totals();
 
         assertEquals(4, totals.leftCount());
-        assertEquals(new BigDecimal("17.50"), totals.sums().orElseThrow().left());
+        assertEquals(new BigDecimal("17.50"), totals.sums().get(0).left());
     }
 
     @Test
@@ -98,7 +97,7 @@ class TotalsTest {
 
         ComparisonResult result = compare(index, index);
 
-        assertEquals(new BigDecimal("10.00"), result.totals().sums().orElseThrow().left());
+        assertEquals(new BigDecimal("10.00"), result.totals().sums().get(0).left());
         assertEquals(2, result.totals().leftCount());
         assertEquals(List.of(new InvalidValue(new RecordKey(List.of("2")), 3, "MONTO", "ABC")),
                 result.invalidAmountsLeft());
@@ -106,17 +105,42 @@ class TotalsTest {
     }
 
     @Test
+    @DisplayName("SPEC 63 and 64: each pair of columns is added up apart, with its own tolerance")
+    void addsUpSeveralColumns() {
+        KeyIndex left = indexer.index(new DataTable("el archivo a.csv", List.of("DNI", "CAPITAL", "INTERES"),
+                List.of(new DataRow(2, List.of("1", "100.00", "5.00")), new DataRow(3, List.of("2", "50.00", "1.00")))),
+                List.of("DNI"));
+        KeyIndex right = indexer.index(new DataTable("el archivo b.csv", List.of("DNI", "CAP", "INTERES"),
+                List.of(new DataRow(2, List.of("1", "100.00", "5.20")), new DataRow(3, List.of("2", "50.00", "1.20")))),
+                List.of("DNI"));
+        TotalColumns capital = new TotalColumns("CAPITAL", "CAP");
+        TotalColumns interest = new TotalColumns("INTERES", "INTERES");
+        List<ColumnRule> rules = List.of(ColumnRule.amount("INTERES", "INTERES", new BigDecimal("0.30")));
+
+        Totals totals = comparator.compare(left, right, rules, List.of(capital, interest)).totals();
+
+        assertEquals(List.of(
+                new Totals.Sums(capital, new BigDecimal("150.00"), new BigDecimal("150.00"),
+                        ColumnRule.DEFAULT_TOLERANCE),
+                new Totals.Sums(interest, new BigDecimal("6.00"), new BigDecimal("6.40"),
+                        new BigDecimal("0.30"))), totals.sums());
+        assertTrue(totals.sums().get(0).match());
+        assertFalse(totals.sums().get(1).match());
+        assertFalse(totals.match());
+    }
+
+    @Test
     void failsWhenTotalColumnDoesNotExist() {
         KeyIndex index = rows(List.of("1", "10.00"));
 
         String message = assertThrows(ComparatorException.class, () -> comparator.compare(
-                index, index, List.of(), Optional.of(new TotalColumns("MONTO", "CUOTA")))).getMessage();
+                index, index, List.of(), List.of(new TotalColumns("MONTO", "CUOTA")))).getMessage();
 
         assertTrue(message.contains("La columna 'CUOTA' no existe"), message);
     }
 
     private ComparisonResult compare(KeyIndex left, KeyIndex right, ColumnRule... rules) {
-        return comparator.compare(left, right, List.of(rules), Optional.of(MONTO));
+        return comparator.compare(left, right, List.of(rules), List.of(MONTO));
     }
 
     private static ColumnRule amount(String tolerance) {

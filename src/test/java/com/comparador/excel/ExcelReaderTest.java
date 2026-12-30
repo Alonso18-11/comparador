@@ -398,7 +398,7 @@ class ExcelReaderTest {
         Path left = Files.writeString(tempDir.resolve("left.csv"), csv);
         return new FileComparison().run(new ComparisonConfig("Prueba", CsvSource.withDefaults(left),
                 ExcelSource.withDefaults(save()), List.of("DNI"), List.of(keyColumn), List.of(rules),
-                Optional.empty(), tempDir));
+                List.of(), tempDir));
     }
 
     private static ColumnRule amount() {

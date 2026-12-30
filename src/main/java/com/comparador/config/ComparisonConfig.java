@@ -5,7 +5,6 @@ import com.comparador.compare.TotalColumns;
 import com.comparador.data.TableSource;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 
 /** Everything needed to run one comparison, already validated. */
 public record ComparisonConfig(
@@ -15,6 +14,6 @@ public record ComparisonConfig(
         List<String> leftKey,
         List<String> rightKey,
         List<ColumnRule> rules,
-        Optional<TotalColumns> totals,
+        List<TotalColumns> totals,
         Path reportDirectory) {
 }

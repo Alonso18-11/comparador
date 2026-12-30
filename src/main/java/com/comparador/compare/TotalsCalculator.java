@@ -4,7 +4,6 @@ import com.comparador.data.DataRow;
 import com.comparador.data.DataTable;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Counts and adds up every row with data, including duplicate and empty keys, so the totals are the ones
@@ -12,9 +11,11 @@ import java.util.Optional;
  */
 class TotalsCalculator {
 
-    Totals calculate(DataTable left, DataTable right, Optional<TotalColumns> columns, List<ColumnRule> rules) {
-        return new Totals(count(left), count(right), columns.map(names -> new Totals.Sums(
-                sum(left, names.left()), sum(right, names.right()), toleranceFor(names, rules))));
+    Totals calculate(DataTable left, DataTable right, List<TotalColumns> columns, List<ColumnRule> rules) {
+        return new Totals(count(left), count(right), columns.stream()
+                .map(names -> new Totals.Sums(names,
+                        sum(left, names.left()), sum(right, names.right()), toleranceFor(names, rules)))
+                .toList());
     }
 
     private long count(DataTable table) {

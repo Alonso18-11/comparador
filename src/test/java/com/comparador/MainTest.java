@@ -100,6 +100,41 @@ class MainTest {
     }
 
     @Test
+    @DisplayName("SPEC 63: several totals that match are shown one per line, with the numbers aligned")
+    void showsOneLinePerTotal() throws IOException {
+        assertEquals(0, compareLoans("1,100.00,5.00,1.00\n2,50.00,2.50,1.00\n"), text(err));
+
+        assertTrue(summary().matches("(?s).*Suma de CAPITAL +150\\.00 +150\\.00\\R"
+                + "Suma de INTERES +7\\.50 +7\\.50\\RSuma de SEGURO DE DESGRAVAMEN +2\\.00 +2\\.00\\R.*"), summary());
+        assertFalse(summary().contains("Suma de montos"), summary());
+        assertEquals(1, summary().lines().filter(line -> line.matches("(Registros|Suma de|Claves v).*"))
+                .mapToInt(String::length).distinct().count(), summary());
+    }
+
+    @Test
+    @DisplayName("SPEC 64: if a single total differs, the note names its column")
+    void namesTheTotalThatDiffers() throws IOException {
+        assertEquals(1, compareLoans("1,100.00,5.00,1.00\n2,50.00,2.75,1.00\n"), text(err));
+
+        assertTrue(summary().contains("Nota sobre INTERES: los totales no coinciden"), summary());
+        assertFalse(summary().contains("Nota sobre CAPITAL"), summary());
+        assertFalse(summary().contains("Nota sobre SEGURO"), summary());
+        assertTrue(summary().contains("Resultado: NO CUADRA"), summary());
+    }
+
+    private int compareLoans(String right) throws IOException {
+        String header = "DNI,CAPITAL,INTERES,SEGURO DE DESGRAVAMEN\n";
+        write("left.csv", header + "1,100.00,5.00,1.00\n2,50.00,2.50,1.00\n");
+        write("right.csv", header + right);
+        return run(write("config.yml", config().replaceAll("(?s)compare:.*?report:", """
+                totals:
+                  - {left: CAPITAL, right: CAPITAL}
+                  - {left: INTERES, right: INTERES}
+                  - {left: SEGURO DE DESGRAVAMEN, right: SEGURO DE DESGRAVAMEN}
+                report:""")).toString());
+    }
+
+    @Test
     void explainsWhenTotalColumnIsNotCompared() throws IOException {
         String config = config().replaceAll("(?s)compare:.*?totals:", "totals:");
         write("left.csv", BASE);

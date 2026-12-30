@@ -73,9 +73,18 @@ public class ConfigReader {
                 root.sections("compare", Set.of("left", "right", "type", "tolerance")).stream()
                         .map(this::readRule)
                         .toList(),
-                root.section("totals", SIDES)
-                        .map(totals -> new TotalColumns(totals.requiredText("left"), totals.requiredText("right"))),
+                readTotals(root),
                 readPath(root.requiredSection("report", Set.of("path")), "path"));
+    }
+
+    private List<TotalColumns> readTotals(ConfigSection root) {
+        List<TotalColumns> totals = root.oneOrMoreSections("totals", SIDES).stream()
+                .map(columns -> new TotalColumns(columns.requiredText("left"), columns.requiredText("right")))
+                .toList();
+        if (Set.copyOf(totals).size() < totals.size()) {
+            throw root.error("totals", "tiene columnas repetidas.");
+        }
+        return totals;
     }
 
     private Object parse(Path file) {

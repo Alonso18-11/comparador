@@ -376,7 +376,7 @@ Las configuraciones anteriores siguen funcionando sin cambios.
 
 - `totals` acepta una lista de cualquier tamaño. Cada par de columnas se suma y se compara por separado, con la tolerancia que tenga en `compare` o la de por defecto.
 - Si algún total supera su tolerancia, el resultado es `NO CUADRA`.
-- Con una lista, el resumen muestra una línea por par, con el nombre de sus columnas. Con una sola columna sin lista, se ve igual que hasta ahora.
+- Con varios pares, el resumen muestra una línea por par, con el nombre de sus columnas. Con uno solo, se ve igual que hasta ahora.
 - La nota que explica una diferencia solo en los totales nombra las columnas que no coinciden.
 - Un par repetido en la lista es un error de configuración (código `2`).
 

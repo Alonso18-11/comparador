@@ -18,11 +18,11 @@ public class RecordComparator {
 
     /** Compares without adding up any column. */
     public ComparisonResult compare(KeyIndex left, KeyIndex right, List<ColumnRule> rules) {
-        return compare(left, right, rules, Optional.empty());
+        return compare(left, right, rules, List.of());
     }
 
     public ComparisonResult compare(
-            KeyIndex left, KeyIndex right, List<ColumnRule> rules, Optional<TotalColumns> totalColumns) {
+            KeyIndex left, KeyIndex right, List<ColumnRule> rules, List<TotalColumns> totalColumns) {
         List<RecordKey> inBoth = left.uniqueRows().keySet().stream()
                 .filter(right.uniqueRows()::containsKey)
                 .toList();
@@ -33,8 +33,8 @@ public class RecordComparator {
                 missingFrom(left, right),
                 inBoth,
                 findDifferences(left, right, inBoth, rules),
-                findInvalidAmounts(left, rules, ColumnRule::left, totalColumns.map(TotalColumns::left)),
-                findInvalidAmounts(right, rules, ColumnRule::right, totalColumns.map(TotalColumns::right)),
+                findInvalidAmounts(left, rules, ColumnRule::left, totalColumns.stream().map(TotalColumns::left)),
+                findInvalidAmounts(right, rules, ColumnRule::right, totalColumns.stream().map(TotalColumns::right)),
                 findInvalidDates(left, rules, ColumnRule::left),
                 findInvalidDates(right, rules, ColumnRule::right),
                 totalsCalculator.calculate(left.table(), right.table(), totalColumns, rules));
@@ -99,8 +99,8 @@ public class RecordComparator {
     }
 
     private List<InvalidValue> findInvalidAmounts(
-            KeyIndex index, List<ColumnRule> rules, Function<ColumnRule, String> columnOf, Optional<String> total) {
-        Stream<String> columns = Stream.concat(columnsOf(rules, ColumnRule.Type.AMOUNT, columnOf), total.stream());
+            KeyIndex index, List<ColumnRule> rules, Function<ColumnRule, String> columnOf, Stream<String> totals) {
+        Stream<String> columns = Stream.concat(columnsOf(rules, ColumnRule.Type.AMOUNT, columnOf), totals);
         return findInvalid(index, columns, amountParser(index.table().format()));
     }
 

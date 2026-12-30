@@ -23,7 +23,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -224,7 +223,7 @@ class QueryReaderTest {
     private ComparisonResult compare(String csv, String sql, ColumnRule... rules) throws IOException {
         Path file = Files.writeString(tempDir.resolve("left.csv"), csv);
         return new FileComparison().run(new ComparisonConfig("Prueba", CsvSource.withDefaults(file), query(sql),
-                List.of("DNI"), List.of("DNI"), List.of(rules), Optional.empty(), tempDir));
+                List.of("DNI"), List.of("DNI"), List.of(rules), List.of(), tempDir));
     }
 
     private QuerySource query(String sql) throws IOException {

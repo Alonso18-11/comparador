@@ -166,11 +166,23 @@ compare:                  # opcional: columnas a comparar
     right: "MONTO"
     type: amount          # amount | text | date
     tolerance: 0.01       # opcional, solo para amount
-totals:                   # opcional: columna de monto que se suma en cada archivo
+totals:                   # opcional: columna de monto que se suma en cada lado
   left: "MONTO"
   right: "MONTO"
 report:
   path: "reports/"
+```
+
+### Sumar varias columnas
+
+`totals` también acepta una lista, de cualquier tamaño. Cada par se suma y se compara por separado:
+
+```yaml
+totals:
+  - left: "CAPITAL"
+    right: "CAPITAL"
+  - left: "INTERES"
+    right: "INTERES"
 ```
 
 ### Comparar un Excel

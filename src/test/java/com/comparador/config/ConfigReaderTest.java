@@ -69,7 +69,7 @@ class ConfigReaderTest {
         assertEquals(List.of("DNI"), config.leftKey());
         assertEquals(List.of("DOCUMENTO"), config.rightKey());
         assertEquals(List.of(ColumnRule.amount("MONTO", "CUOTA", new BigDecimal("0.05"))), config.rules());
-        assertEquals(Optional.of(new TotalColumns("MONTO", "CUOTA")), config.totals());
+        assertEquals(List.of(new TotalColumns("MONTO", "CUOTA")), config.totals());
         assertEquals(Path.of("reports"), config.reportDirectory());
     }
 
@@ -82,7 +82,7 @@ class ConfigReaderTest {
 
         assertEquals(CsvSource.withDefaults(Path.of("left.csv")), config.left());
         assertEquals(List.of(ColumnRule.amount("MONTO", "MONTO", new BigDecimal("0.01"))), config.rules());
-        assertEquals(Optional.empty(), config.totals());
+        assertEquals(List.of(), config.totals());
         assertEquals(List.of(), reader.read(write(MINIMAL)).rules());
     }
 
@@ -196,6 +196,25 @@ class ConfigReaderTest {
                 config.left());
         assertEquals(new FormattedSource(new QuerySource("jdbc:h2:mem:practica;MODE=DB2", "qa", "clave-inventada",
                 Path.of("cuotas.sql")), new ValueFormat(true)), config.right());
+    }
+
+    @Test
+    void readsSeveralTotals() throws IOException {
+        assertEquals(List.of(new TotalColumns("CAPITAL", "CAP"), new TotalColumns("INTERES", "INTERES")),
+                reader.read(write(MINIMAL + """
+                        totals:
+                          - {left: CAPITAL, right: CAP}
+                          - {left: INTERES, right: INTERES}
+                        """)).totals());
+    }
+
+    @Test
+    @DisplayName("SPEC 66: a repeated or incomplete pair of totals is an error")
+    void rejectsRepeatedOrIncompleteTotals() throws IOException {
+        assertTrue(errorFor(write(MINIMAL + "totals:\n  - {left: A, right: A}\n  - {left: A, right: A}\n"))
+                .contains("'totals' tiene columnas repetidas"));
+        assertTrue(errorFor(write(MINIMAL + "totals:\n  - {left: A, right: A}\n  - {left: B}\n"))
+                .contains("'totals[2].right' es obligatorio"));
     }
 
     @Test
