@@ -30,6 +30,16 @@ class StepPane extends BorderPane {
         HBox bar = new HBox(secondaryActions, status, space, mainActions);
         bar.getStyleClass().add("bottom-bar");
         setBottom(bar);
+        // The Tab key follows this order, and the content is read before the bar.
+        centerProperty().addListener((property, before, center) -> {
+            setBottom(null);
+            setBottom(bar);
+        });
+    }
+
+    /** Where the keyboard starts. Without it, the keys would go to a button of the step that was left. */
+    void focusStart() {
+        primary.requestFocus();
     }
 
     /** Only one button of the whole window can answer to Enter, even if the others are not visible. */

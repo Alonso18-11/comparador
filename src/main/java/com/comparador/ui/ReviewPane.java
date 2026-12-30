@@ -147,10 +147,30 @@ class ReviewPane extends StepPane {
         showTables();
         notes.setText(String.join("\n", step.notes()));
         showNotices();
+        // The user could be in another step by now.
+        if (primary.isDefaultButton()) {
+            focusStart();
+        }
     }
 
     ReviewStep step() {
         return step;
+    }
+
+    /** The arrows move the page, Tab goes to the first notice and Enter compares. */
+    @Override
+    void focusStart() {
+        scroll.requestFocus();
+    }
+
+    /** The first notice without an answer, which are the ones above, or the page if there is none. */
+    private void focusPending() {
+        Node next = step.pendingCount() == 0 ? null : notices.lookup(".button");
+        if (next == null) {
+            focusStart();
+        } else {
+            next.requestFocus();
+        }
     }
 
     private Node message(String text, String style) {
@@ -357,7 +377,13 @@ class ReviewPane extends StepPane {
 
     private Button button(String text, Runnable action) {
         Button button = new Button(text);
-        button.setOnAction(event -> action.run());
+        button.setOnAction(event -> {
+            action.run();
+            // Its row was drawn again without it, so the keyboard would stay nowhere.
+            if (button.getScene() == null) {
+                focusPending();
+            }
+        });
         return button;
     }
 

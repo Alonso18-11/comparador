@@ -88,6 +88,15 @@ class ResultPane extends StepPane {
         problems.getItems().clear();
     }
 
+    @Override
+    void focusStart() {
+        if (view == null) {
+            cancel.requestFocus();
+        } else {
+            problems.requestFocus();
+        }
+    }
+
     // In progress
 
     void showProgress(String left, String right) {
@@ -203,6 +212,9 @@ class ResultPane extends StepPane {
 
         Label searchLabel = new Label("Buscar DNI o RUC");
         searchLabel.setLabelFor(search);
+        search.setAccessibleText("Buscar DNI o RUC");
+        filters.setAccessibleText("Problemas");
+        problems.setAccessibleText("Lista de problemas");
         search.textProperty().addListener((property, before, text) -> showProblems());
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
@@ -232,12 +244,13 @@ class ResultPane extends StepPane {
     }
 
     private void prepareTable() {
-        addColumn("Tipo", 170, Problem::description);
-        addColumn("Clave", 190, Problem::key);
-        addColumn("Fila", 80, Problem::rows).getStyleClass().add("number");
-        addColumn("Columna", 170, Problem::column);
-        addColumn("Valor izquierdo", 130, Problem::left);
-        addColumn("Valor derecho", 130, Problem::right);
+        // The minimum widths fit in the smallest window without cutting the types or the titles.
+        addColumn("Tipo", 190, 185, Problem::description);
+        addColumn("Clave", 190, 130, Problem::key);
+        addColumn("Fila", 80, 55, Problem::rows).getStyleClass().add("number");
+        addColumn("Columna", 170, 130, Problem::column);
+        addColumn("Valor izquierdo", 130, 115, Problem::left);
+        addColumn("Valor derecho", 130, 115, Problem::right);
         problems.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         emptyTable.setWrapText(true);
         StackPane empty = new StackPane(emptyTable);
@@ -246,10 +259,11 @@ class ResultPane extends StepPane {
         problems.getSelectionModel().selectedItemProperty().addListener((property, before, chosen) -> showDetail(chosen));
     }
 
-    private TableColumn<Problem, String> addColumn(String title, double width, Function<Problem, String> value) {
+    private TableColumn<Problem, String> addColumn(
+            String title, double width, double minWidth, Function<Problem, String> value) {
         TableColumn<Problem, String> column = new TableColumn<>(title);
         column.setPrefWidth(width);
-        column.setMinWidth(Math.min(width, 100));
+        column.setMinWidth(minWidth);
         column.setReorderable(false);
         // The engine gives them in the order of the files.
         column.setSortable(false);

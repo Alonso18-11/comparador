@@ -50,6 +50,14 @@ class MainWindow extends TabPane {
         if (open == Step.REVIEW.ordinal() && review.isEmpty()) {
             review.load(files.step);
         }
+        // Later, because a click on a tab gives it the focus.
+        Platform.runLater(() -> focusOn(steps.get(open)));
+    }
+
+    private void focusOn(StepPane step) {
+        if (getSelectionModel().getSelectedItem().getContent() == step) {
+            step.focusStart();
+        }
     }
 
     /** What came after no longer belongs to the chosen files. */
@@ -81,6 +89,7 @@ class MainWindow extends TabPane {
         }), unconfirmed, notCompared), view -> {
             if (comparison.finished(run, view)) {
                 result.showResult(view);
+                focusOn(result);
             }
         }, error -> {
             if (comparison.failed(run)) {

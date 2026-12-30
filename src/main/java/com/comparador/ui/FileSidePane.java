@@ -31,6 +31,7 @@ class FileSidePane extends VBox {
     private final FileSide side;
     private final Runnable onChange;
     private final TextField pathField = new TextField();
+    private final Button browse = new Button("Buscar…");
     private final StackPane panel = new StackPane();
     private final Label records = new Label();
     private final Label firstRow = new Label();
@@ -46,7 +47,6 @@ class FileSidePane extends VBox {
         pathField.setEditable(false);
         pathField.setPromptText("Ningún archivo elegido");
         HBox.setHgrow(pathField, Priority.ALWAYS);
-        Button browse = new Button("Buscar…");
         browse.setAccessibleText("Buscar el archivo: " + title);
         browse.setOnAction(event -> browse());
         HBox chooser = new HBox(pathField, browse);
@@ -83,6 +83,10 @@ class FileSidePane extends VBox {
             side.failed(attempt, error);
             show();
         });
+    }
+
+    void focusStart() {
+        browse.requestFocus();
     }
 
     /** Reads the same file again, if there is one. */

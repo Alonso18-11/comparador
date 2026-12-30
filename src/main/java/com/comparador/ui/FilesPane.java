@@ -65,6 +65,15 @@ class FilesPane extends StepPane {
         }, error -> Dialogs.message(getScene(), "No se pudo abrir la configuración", UserMessage.of(error)));
     }
 
+    @Override
+    void focusStart() {
+        if (step.canContinue()) {
+            super.focusStart();
+        } else {
+            left.focusStart();
+        }
+    }
+
     void clear() {
         step.closeConfig();
         left.clear();
