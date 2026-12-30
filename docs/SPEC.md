@@ -15,7 +15,7 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 | Etapa | Qué incluye | Estado |
 |---|---|---|
 | 1 | CSV contra CSV, por línea de comandos, con reporte | **Terminada** |
-| 2 | CSV contra resultado de una query por JDBC (base local de práctica) | Después; no empezar sin que lo pida |
+| 2 | CSV contra resultado de una query por JDBC (base local de práctica) | **Hacer ahora** (sección 8) |
 | 3 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
@@ -152,3 +152,69 @@ Los DNI deben ser inventados. Incluir varios que empiecen con `0`. El archivo de
 - Comparar PDF o Excel `.xlsx`.
 - Interfaz gráfica.
 - Comparar más de dos archivos a la vez.
+
+## 8. Etapa 2 — Comparar contra una query
+
+Un lado de la comparación (o los dos) puede ser el resultado de una query en vez de un CSV. Las claves, tolerancias, totales, reportes y códigos de salida funcionan igual que en la etapa 1.
+
+La base de práctica es H2, en memoria y en modo de compatibilidad con DB2. No hay que instalar nada.
+
+### 8.1 Entrada
+
+```yaml
+right:
+  type: query                       # csv | query; por defecto csv
+  url: "jdbc:h2:mem:practica"
+  user: "qa"                        # opcional
+  passwordEnv: "COMPARADOR_DB_PASSWORD"   # opcional: nombre de la variable de entorno
+  queryFile: "examples/cuotas.sql"
+```
+
+Las configuraciones de la etapa 1 siguen funcionando sin cambios, porque `type` es opcional.
+
+### 8.2 Reglas de datos
+
+- El DNI y las columnas de texto se leen como texto. Si la base guarda el DNI como número, el cero inicial ya se perdió: sale como diferencia y la herramienta no lo completa. Se corrige en la query.
+- Las columnas numéricas se leen como `BigDecimal`, nunca como `double`.
+- `NULL` equivale a un valor vacío.
+- Los nombres de columna son los que devuelve la base. Muchas bases los devuelven en mayúsculas.
+- La "fila" de un registro es su posición en el resultado, empezando en 1.
+
+### 8.3 Reglas de seguridad
+
+- La contraseña nunca se escribe en el YAML, ni como opción ni dentro de `url`. Solo se escribe el nombre de la variable de entorno que la contiene.
+- Solo se ejecuta una sentencia, y debe empezar con `SELECT` o `WITH`. Cualquier otra se rechaza sin ejecutarla.
+- La conexión se abre como solo lectura y nunca confirma cambios. Aun así, se debe usar un usuario de base de datos sin permisos de escritura.
+- Los mensajes y reportes no muestran la contraseña ni la `url`. El resumen identifica la fuente por su `queryFile`.
+- Los errores de conexión y de SQL usan el código de salida `2`.
+
+### 8.4 Casos que deben probarse (JUnit)
+
+| # | Caso | Esperado |
+|---|---|---|
+| 28 | CSV contra una query con los mismos datos | CUADRA |
+| 29 | Un monto distinto entre el CSV y la query | NO CUADRA, 1 diferencia con ambos valores |
+| 30 | `NULL` en la base contra vacío en el CSV | Iguales |
+| 31 | DNI `04172893` guardado como texto y guardado como número | Como texto, igual al CSV; como número, distinto |
+| 32 | Monto `DECIMAL` `736.20` en la base contra `736.2` en el CSV | Iguales |
+| 33 | La variable de `passwordEnv` no existe | Error que nombra la variable, código de salida 2 |
+| 34 | Contraseña escrita en el YAML | Error que no la muestra, código de salida 2 |
+| 35 | Archivo SQL con `DELETE`, o con dos sentencias | Error, código de salida 2, y los datos no cambian |
+| 36 | Query con error (tabla inexistente) | Error que indica el archivo SQL, código de salida 2 |
+| 37 | No se puede conectar a la base | Error sin contraseña ni `url`, código de salida 2 |
+| 38 | Query sin registros | Contra un CSV con registros, NO CUADRA; contra uno sin registros, código de salida 2 |
+| 39 | `queryFile` inexistente | Error claro, código de salida 2 |
+
+### 8.5 Orden de trabajo
+
+1. Permitir otra fuente además del CSV, sin cambiar el comportamiento actual.
+2. Leer el resultado de una query (casos 30, 31, 32, 36, 37).
+3. Configuración YAML y seguridad (casos 33, 34, 35, 39).
+4. Comparación completa (casos 28, 29, 38).
+5. Base de práctica con datos inventados, ejemplo y README.
+
+### 8.6 Fuera de alcance (etapa 2)
+
+- Conectarse a bases reales del banco.
+- Incluir drivers distintos de H2.
+- Ejecutar sentencias que modifiquen datos.
