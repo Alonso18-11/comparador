@@ -1,15 +1,15 @@
 # Comparador de datos para QA
 
-Herramienta de línea de comandos que compara dos archivos CSV e indica si **CUADRA** o **NO CUADRA**, con el detalle de las diferencias.
+Herramienta de línea de comandos que compara dos archivos CSV, o un CSV contra el resultado de una query, e indica si **CUADRA** o **NO CUADRA**, con el detalle de las diferencias.
 
-Automatiza una tarea común de QA: confirmar que un archivo nuevo coincide con el original, o que un archivo no cambió después de un pase a producción.
+Automatiza una tarea común de QA: confirmar que un archivo nuevo coincide con el original, que un archivo no cambió después de un pase a producción, o que un reporte coincide con la base de datos.
 
-> **Estado:** etapa 1 completa (CSV contra CSV).
+> **Estado:** compara CSV contra CSV y CSV contra query. Las queries se prueban con H2, una base de práctica en memoria.
 > El comportamiento detallado está en [docs/SPEC.md](docs/SPEC.md).
 
 ## Qué detecta
 
-- Registros que están en un solo archivo.
+- Registros que están en un solo lado.
 - Valores distintos, de texto o de monto. Los montos usan una tolerancia configurable.
 - Claves duplicadas o vacías, y montos inválidos.
 - Diferencias en la cantidad de registros y en la suma de montos.
@@ -43,7 +43,7 @@ java -jar target/comparador.jar mi-config.yml
 
 Las rutas relativas parten de la carpeta donde se ejecuta el comando.
 
-## Ejemplo
+## Ejemplo: CSV contra CSV
 
 La carpeta `examples/` trae dos archivos inventados. El derecho tiene a propósito un registro de menos, uno de más y un monto con dos dígitos invertidos:
 
@@ -82,6 +82,37 @@ Diferencia,31860427,,MONTO,974.27,947.27
 
 Los dos archivos tienen 15 registros: contar filas no habría bastado para encontrar el problema. En cambio, `736.2` contra `736.20` y los espacios sobrantes no se reportan, porque no son diferencias reales.
 
+## Ejemplo: CSV contra query
+
+Compara el mismo `left.csv` con el resultado de [cuotas.sql](examples/cuotas.sql). La base de práctica se crea en memoria al ejecutar, así que no hay que instalar nada:
+
+```
+java -jar target/comparador.jar examples/example-query.yml
+```
+
+```
+Izquierda:   examples\left.csv
+Derecha:     examples\cuotas.sql
+
+                              Izquierda            Derecha
+Registros                            15                 15
+Suma de montos                 10653.64           10476.19
+Solo en este lado                     1                  1
+...
+Diferencias                           1
+
+Resultado: NO CUADRA
+```
+
+```
+tipo,clave,fila,columna,valor_izquierdo,valor_derecho
+Solo en izquierda,45900817,10,,,
+Solo en derecha,06677889,6,,,
+Diferencia,07773312,,MONTO / IMPORTE,1310.90,1301.90
+```
+
+En una query, `fila` es la posición en el resultado. Usa `ORDER BY` para que no cambie de una ejecución a otra.
+
 ## Configuración
 
 ```yaml
@@ -108,6 +139,31 @@ report:
   path: "reports/"
 ```
 
+### Comparar contra una query
+
+Cualquiera de los dos lados puede ser una query:
+
+```yaml
+right:
+  type: query                            # csv | query; por defecto csv
+  url: "jdbc:h2:mem:practica"
+  user: "qa"                             # opcional
+  passwordEnv: "COMPARADOR_DB_PASSWORD"  # opcional: nombre de la variable de entorno
+  queryFile: "consultas/cuotas.sql"
+```
+
+La contraseña no se escribe en el archivo, sino en una variable de entorno. En PowerShell, para la ventana actual y sin que quede en el historial:
+
+```powershell
+$env:COMPARADOR_DB_PASSWORD = [Net.NetworkCredential]::new('', (Read-Host 'Contraseña' -AsSecureString)).Password
+```
+
+- El archivo SQL debe tener una sola sentencia, que empiece con `SELECT` o `WITH`. Las demás se rechazan sin ejecutarse.
+- Los cambios nunca se confirman (`rollback`). Aun así, usa un usuario sin permisos de escritura.
+- Los identificadores deben venir como texto. Si la base guarda el DNI como número, perdió los ceros iniciales y saldrá como diferencia.
+- `NULL` equivale a vacío.
+- Los nombres de columna son los que devuelve la base, casi siempre en mayúsculas.
+
 En las rutas de Windows usa `/` en vez de `\`.
 
 También lee archivos exportados de un AS/400: con espacios de relleno, una coma final en la cabecera y la marca de fin de archivo `0x1A`.
@@ -123,7 +179,7 @@ La consola muestra un resumen sin identificadores. En la carpeta de reportes se 
 |---|---|
 | `0` | CUADRA |
 | `1` | NO CUADRA |
-| `2` | Error: la comparación no se pudo completar, o ningún archivo tiene registros |
+| `2` | Error: la comparación no se pudo completar, o ningún lado tiene registros |
 
 ## Datos
 

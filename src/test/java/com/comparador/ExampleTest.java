@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Keeps the example documented in the README working. */
+/** Keeps the examples documented in the README working. */
 class ExampleTest {
 
     @Test
@@ -23,5 +23,17 @@ class ExampleTest {
         assertEquals(List.of(new RecordKey(List.of("02468135"))), result.onlyInRight());
         assertEquals(1, result.differences().size());
         assertEquals(new RecordKey(List.of("31860427")), result.differences().get(0).key());
+    }
+
+    @Test
+    void queryExampleHasOneProblemOfEachKind() {
+        ComparisonResult result =
+                new FileComparison().run(new ConfigReader().read(Path.of("examples", "example-query.yml")));
+
+        assertFalse(result.matches());
+        assertEquals(List.of(new RecordKey(List.of("45900817"))), result.onlyInLeft());
+        assertEquals(List.of(new RecordKey(List.of("06677889"))), result.onlyInRight());
+        assertEquals(1, result.differences().size());
+        assertEquals(new RecordKey(List.of("07773312")), result.differences().get(0).key());
     }
 }

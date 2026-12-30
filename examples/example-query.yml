@@ -1,0 +1,23 @@
+# Datos inventados. Ejecutar desde la carpeta del proyecto:
+#   java -jar target/comparador.jar examples/example-query.yml
+name: "Reporte contra query"
+left:
+  path: "examples/left.csv"
+right:
+  type: query
+  # INIT crea la base de práctica en memoria. Con una base real no se usa.
+  url: "jdbc:h2:mem:practica;MODE=DB2;INIT=RUNSCRIPT FROM 'examples/practice-db.sql'"
+  queryFile: "examples/cuotas.sql"
+key:
+  left: ["DNI"]
+  right: ["DOCUMENTO"]
+compare:
+  - left: "MONTO"
+    right: "IMPORTE"
+    type: amount
+    tolerance: 0.01
+totals:
+  left: "MONTO"
+  right: "IMPORTE"
+report:
+  path: "reports/"
