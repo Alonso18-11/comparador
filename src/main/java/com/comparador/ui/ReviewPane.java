@@ -22,7 +22,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
@@ -145,6 +144,10 @@ class ReviewPane extends StepPane {
         showNotices();
     }
 
+    ReviewStep step() {
+        return step;
+    }
+
     private Node message(String text, String style) {
         Label label = new Label(text);
         label.getStyleClass().add(style);
@@ -162,7 +165,7 @@ class ReviewPane extends StepPane {
         }
     }
 
-    /** @param text empty if there is nothing to correct */
+    /** @param text what to correct, or null if there is nothing */
     void showProblem(String text) {
         problem.setText(text == null ? "" : text);
         problem.setVisible(text != null);
@@ -283,10 +286,10 @@ class ReviewPane extends StepPane {
     private void showColumns(VBox table, List<ColumnsRow> rows, List<Type> types) {
         boolean withTolerance = types.contains(Type.AMOUNT);
         table.getChildren().setAll(withTolerance
-                ? tableRow("table-header", header("Izquierda", 0), header("Derecha", 0), header("Tipo", 100),
-                        header("Tolerancia", 90), header("", 90))
-                : tableRow("table-header", header("Izquierda", 0), header("Derecha", 0), header("Tipo", 100),
-                        header("", 90)));
+                ? Rows.row("table-header", Rows.text("Izquierda", 0), Rows.text("Derecha", 0), Rows.text("Tipo", 100),
+                        Rows.text("Tolerancia", 90), Rows.text("", 90))
+                : Rows.row("table-header", Rows.text("Izquierda", 0), Rows.text("Derecha", 0), Rows.text("Tipo", 100),
+                        Rows.text("", 90)));
         for (ColumnsRow row : rows) {
             Node left = choice(step.proposal().left().columns(), row.left, "Columna izquierda", 0, value -> {
                 row.left = value;
@@ -303,62 +306,31 @@ class ReviewPane extends StepPane {
                 showEquivalents();
             });
             type.setConverter(new TypeNames());
-            Node remove = cell(button("Quitar", () -> {
+            Node remove = Rows.cell(button("Quitar", () -> {
                 step.remove(row);
                 showTables();
                 changed();
             }), 90);
             table.getChildren().add(withTolerance
-                    ? tableRow("table-row", left, right, type, cell(tolerance, 90), remove)
-                    : tableRow("table-row", left, right, type, remove));
+                    ? Rows.row("table-row", left, right, type, Rows.cell(tolerance, 90), remove)
+                    : Rows.row("table-row", left, right, type, remove));
         }
     }
 
     private void showEquivalents() {
-        equivalentsTable.getChildren().setAll(tableRow("table-header",
-                header("Columna", 0), header("Izquierda", 0), header("Derecha", 0), header("", 80)));
+        equivalentsTable.getChildren().setAll(Rows.row("table-header",
+                Rows.text("Columna", 0), Rows.text("Izquierda", 0), Rows.text("Derecha", 0), Rows.text("", 80)));
         for (EquivalentRow row : step.equivalents) {
-            equivalentsTable.getChildren().add(tableRow("table-row",
+            equivalentsTable.getChildren().add(Rows.row("table-row",
                     choice(step.textColumns(), row.column, "Columna", 0, value -> row.column = value),
-                    cell(field(row.left, "Valor izquierdo", value -> row.left = value), 0),
-                    cell(field(row.right, "Valor derecho", value -> row.right = value), 0),
-                    cell(button("Quitar", () -> {
+                    Rows.cell(field(row.left, "Valor izquierdo", value -> row.left = value), 0),
+                    Rows.cell(field(row.right, "Valor derecho", value -> row.right = value), 0),
+                    Rows.cell(button("Quitar", () -> {
                         step.equivalents.remove(row);
                         showEquivalents();
                         changed();
                     }), 80)));
         }
-    }
-
-    private HBox tableRow(String style, Node... cells) {
-        HBox row = new HBox(cells);
-        row.getStyleClass().add(style);
-        return row;
-    }
-
-    /** @param width 0 to share the space that is left */
-    private Node header(String text, double width) {
-        return cell(new Label(text), width);
-    }
-
-    private Node cell(Node content, double width) {
-        StackPane cell = new StackPane(content);
-        cell.getStyleClass().add("cell");
-        return sized(cell, width);
-    }
-
-    private <T extends Region> T sized(T cell, double width) {
-        if (width > 0) {
-            cell.setMinWidth(width);
-            cell.setMaxWidth(width);
-        } else {
-            // The same base makes all of them equally wide, whatever their content.
-            cell.setMinWidth(0);
-            cell.setPrefWidth(100);
-            cell.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(cell, Priority.ALWAYS);
-        }
-        return cell;
     }
 
     private <T> ComboBox<T> choice(List<T> options, T value, String name, double width, Consumer<T> onChoose) {
@@ -371,7 +343,7 @@ class ReviewPane extends StepPane {
             onChoose.accept(chosen);
             changed();
         });
-        return sized(choice, width);
+        return Rows.sized(choice, width);
     }
 
     private TextField field(String value, String name, Consumer<String> onWrite) {

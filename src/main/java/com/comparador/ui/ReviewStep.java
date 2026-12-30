@@ -158,6 +158,25 @@ class ReviewStep {
         return notes;
     }
 
+    /** Decisions taken for the user, to be shown with the result. */
+    List<String> unconfirmed() {
+        List<String> unconfirmed = new ArrayList<>();
+        if (proposal.left().ambiguousDates() && !answers.containsKey(datesId("left"))) {
+            unconfirmed.add("Las fechas de la izquierda se leyeron como día/mes, sin confirmar.");
+        }
+        if (proposal.right().ambiguousDates() && !answers.containsKey(datesId("right"))) {
+            unconfirmed.add("Las fechas de la derecha se leyeron como día/mes, sin confirmar.");
+        }
+        return unconfirmed;
+    }
+
+    /** Pairs that the user was asked about and are not compared, to show them with the record. */
+    List<Columns> notComparedPairs() {
+        return proposal.suggestions().stream().map(ComparisonProposal.Suggestion::columns)
+                .filter(columns -> !isUsedElsewhere(columns) && compared.stream().noneMatch(row -> row.isFor(columns)))
+                .toList();
+    }
+
     /** What has to be corrected before comparing, if anything. */
     Optional<String> problem() {
         if (key.isEmpty()) {

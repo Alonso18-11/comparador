@@ -23,6 +23,18 @@ class FileSide {
     private Optional<String> sheetError = Optional.empty();
     private int attempt;
 
+    /** Forgets the file, even if it is still being read. */
+    void clear() {
+        attempt++;
+        state = State.EMPTY;
+        path = null;
+        file = null;
+        error = null;
+        chosenSheets.clear();
+        selection = Optional.empty();
+        sheetError = Optional.empty();
+    }
+
     /** Returns the number of this attempt, needed to deliver its result. */
     int startReading(Path newPath) {
         path = newPath;

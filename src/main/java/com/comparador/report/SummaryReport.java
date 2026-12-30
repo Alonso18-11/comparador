@@ -77,12 +77,16 @@ public class SummaryReport {
         }
         text.append(String.format(countFormat + "%n", "Diferencias", result.differences().size()));
 
-        if (result.onlyTotalsDiffer()) {
-            totals.sums().stream().filter(sums -> !sums.match())
-                    .forEach(sums -> text.append(String.format("%s%n%n", explain(sums, totals, config))));
-        }
+        notes(config, result).forEach(note -> text.append(String.format("%s%n%n", note)));
         text.append(String.format("Resultado: %s%n", result.matches() ? "CUADRA" : "NO CUADRA"));
         return text.toString();
+    }
+
+    /** Explains why the files do not match when no record has a problem. Empty in any other case. */
+    public List<String> notes(ComparisonConfig config, ComparisonResult result) {
+        Totals totals = result.totals();
+        return !result.onlyTotalsDiffer() ? List.of() : totals.sums().stream().filter(sums -> !sums.match())
+                .map(sums -> explain(sums, totals, config)).toList();
     }
 
     /** One line for each sheet, if a side was made of several. A sheet of the same name in both shares its line. */
@@ -103,11 +107,11 @@ public class SummaryReport {
     }
 
     /** With a single pair of columns there is nothing to tell apart, so no name is needed. */
-    private String sumLabel(Totals.Sums sums, Totals totals) {
+    public static String sumLabel(Totals.Sums sums, Totals totals) {
         return totals.sums().size() == 1 ? "Suma de montos" : "Suma de " + names(sums.columns());
     }
 
-    private String names(TotalColumns columns) {
+    private static String names(TotalColumns columns) {
         return columns.left().equals(columns.right()) ? columns.left() : columns.left() + " / " + columns.right();
     }
 

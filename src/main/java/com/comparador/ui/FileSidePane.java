@@ -79,6 +79,11 @@ class FileSidePane extends VBox {
         show();
     }
 
+    void clear() {
+        side.clear();
+        show();
+    }
+
     private void browse() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Elegir archivo: " + title);

@@ -45,6 +45,11 @@ class FilesPane extends StepPane {
         update();
     }
 
+    void clear() {
+        left.clear();
+        right.clear();
+    }
+
     boolean canContinue() {
         return step.canContinue();
     }

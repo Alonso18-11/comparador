@@ -1,8 +1,10 @@
 package com.comparador.ui;
 
+import com.comparador.FileComparison;
 import com.comparador.config.ComparisonConfig;
+import com.comparador.draft.ComparisonProposal;
 import java.util.List;
-import javafx.scene.control.Button;
+import javafx.application.Platform;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 
@@ -11,11 +13,13 @@ class MainWindow extends TabPane {
 
     final FilesPane files;
     final ReviewPane review;
-    private final StepPane result = new StepPane(new Button("Guardar Excel"));
+    final ResultPane result;
+    private final ComparisonStep comparison = new ComparisonStep();
 
     MainWindow() {
         setTabClosingPolicy(TabClosingPolicy.UNAVAILABLE);
         review = new ReviewPane(this::invalidateResult, () -> open(Step.FILES), this::compare);
+        result = new ResultPane(this::cancel, () -> open(Step.REVIEW), this::restart);
         for (Step step : Step.values()) {
             Tab tab = new Tab(step.tabTitle());
             tab.setDisable(step != Step.FILES);
@@ -56,12 +60,50 @@ class MainWindow extends TabPane {
         invalidateResult();
     }
 
+    /** Also stops the comparison, if it is still running. */
     private void invalidateResult() {
+        comparison.discard();
         tab(Step.RESULT).setDisable(true);
+        result.clear();
     }
 
     private void compare(ComparisonConfig config) {
-        // The comparison itself is step 4 of the stage.
-        review.status.setText("La propuesta está completa.");
+        List<String> unconfirmed = review.step().unconfirmed();
+        List<ComparisonProposal.Columns> notCompared = review.step().notComparedPairs();
+        ComparisonStep.Run run = comparison.start();
+        result.showProgress(files.step.left.path().getFileName().toString(),
+                files.step.right.path().getFileName().toString());
+        tab(Step.RESULT).setDisable(false);
+        open(Step.RESULT);
+        Background.run("compare", () -> new ResultView(config, new FileComparison().run(config, stage -> {
+            run.checkpoint(stage);
+            Platform.runLater(() -> showStage(run, stage));
+        }), unconfirmed, notCompared), view -> {
+            if (comparison.finished(run, view)) {
+                result.showResult(view);
+            }
+        }, error -> {
+            if (comparison.failed(run)) {
+                invalidateResult();
+                open(Step.REVIEW);
+                review.showProblem(UserMessage.of(error));
+            }
+        });
+    }
+
+    private void showStage(ComparisonStep.Run run, FileComparison.Stage stage) {
+        if (comparison.isRunning(run)) {
+            result.showStage(stage);
+        }
+    }
+
+    private void cancel() {
+        invalidateResult();
+        open(Step.REVIEW);
+    }
+
+    private void restart() {
+        open(Step.FILES);
+        files.clear();
     }
 }
