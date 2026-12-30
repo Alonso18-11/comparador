@@ -16,7 +16,7 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 |---|---|---|
 | 1 | CSV contra CSV, por línea de comandos, con reporte | **Terminada** |
 | 2 | CSV contra resultado de una query por JDBC (base local de práctica) | **Terminada** (sección 8) |
-| 3 | Leer Excel `.xlsx`, comparar fechas y aceptar montos con separador de miles | **Hacer ahora** (sección 9) |
+| 3 | Leer Excel `.xlsx`, comparar fechas y aceptar montos con separador de miles | **Terminada** (sección 9) |
 | 4 | Totales de varias columnas y reporte de salida en Excel | Pendiente |
 | 5 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
