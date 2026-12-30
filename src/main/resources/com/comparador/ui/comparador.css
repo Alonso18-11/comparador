@@ -89,3 +89,164 @@
     -fx-alignment: center-left;
     -fx-spacing: 8px;
 }
+
+/* Text */
+
+.label {
+    -fx-text-fill: #111111;
+}
+
+.secondary {
+    -fx-text-fill: #444444;
+}
+
+.strong {
+    -fx-font-weight: bold;
+}
+
+.error-text {
+    -fx-text-fill: #b3261e;
+}
+
+/* Controls */
+
+.button {
+    -fx-min-height: 28px;
+    -fx-max-height: 28px;
+    -fx-padding: 0 14px 0 14px;
+    -fx-text-fill: #111111;
+    -fx-background-color: #8a8a8a, #e4e4e4;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 0;
+}
+
+.button:hover {
+    -fx-background-color: #8a8a8a, #d6d6d6;
+}
+
+.button:default {
+    -fx-background-color: #0067b8, #e4e4e4;
+    -fx-background-insets: 0, 2px;
+}
+
+.button:default:hover {
+    -fx-background-color: #0067b8, #d6d6d6;
+}
+
+.button:focused {
+    -fx-border-color: #111111;
+    -fx-border-style: segments(1, 2);
+    -fx-border-insets: 3px;
+}
+
+.button:disabled {
+    -fx-opacity: 1;
+    -fx-text-fill: #6d6d6d;
+    -fx-background-color: #c4c4c4, #ececec;
+    -fx-background-insets: 0, 1px;
+}
+
+.text-field {
+    -fx-min-height: 28px;
+    -fx-max-height: 28px;
+    -fx-padding: 0 6px 0 6px;
+    -fx-text-fill: #111111;
+    -fx-prompt-text-fill: #6d6d6d;
+    -fx-background-color: #8a8a8a, #ffffff;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 0;
+}
+
+.text-field:focused {
+    -fx-background-color: #0067b8, #ffffff;
+}
+
+.check-box {
+    -fx-label-padding: 0 0 0 10px;
+    -fx-text-fill: #111111;
+}
+
+.check-box > .box {
+    -fx-padding: 2px;
+    -fx-background-color: #6d6d6d, #ffffff;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 0;
+}
+
+.check-box:selected > .box,
+.check-box:focused > .box {
+    -fx-background-color: #0067b8, #ffffff;
+}
+
+.check-box:selected > .box > .mark {
+    -fx-background-color: #0067b8;
+}
+
+.check-box:focused {
+    -fx-border-color: #111111;
+    -fx-border-style: segments(1, 2);
+    -fx-border-insets: -2px;
+}
+
+.scroll-pane,
+.scroll-pane > .viewport {
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+
+/* Step 1 */
+
+.content {
+    -fx-padding: 14px 12px 10px 12px;
+    -fx-spacing: 10px;
+}
+
+.sides {
+    -fx-hgap: 12px;
+}
+
+.side,
+.chooser {
+    -fx-spacing: 6px;
+}
+
+.panel {
+    -fx-padding: 1px;
+    -fx-background-color: #a0a0a0, #ffffff;
+    -fx-background-insets: 0, 1px;
+}
+
+.fact {
+    -fx-alignment: center-left;
+    -fx-min-height: 25px;
+    -fx-padding: 0 8px 0 8px;
+    -fx-border-color: transparent #dcdcdc #dcdcdc transparent;
+}
+
+.sheets {
+    -fx-padding: 14px 8px 8px 8px;
+    -fx-spacing: 9px;
+}
+
+.error-panel {
+    -fx-padding: 14px;
+    -fx-spacing: 10px;
+}
+
+.error-content {
+    -fx-spacing: 10px;
+}
+
+.error-icon {
+    -fx-alignment: center;
+    -fx-min-width: 20px;
+    -fx-min-height: 20px;
+    -fx-max-height: 20px;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #ffffff;
+    /* The design draws the error sign as a circle. */
+    -fx-background-color: #b3261e;
+    -fx-background-radius: 10px;
+}

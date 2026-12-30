@@ -47,9 +47,38 @@ class LayoutDetector {
             path = toPath(file.substring(0, mark));
             sheet = Optional.of(file.substring(mark + 1).strip());
         }
+        return detect(path, sheet);
+    }
+
+    /** Names of the sheets of an Excel file, or an empty list for a CSV. */
+    List<String> sheetNames(Path path) {
+        requireFile(path);
+        return switch (formatOf(path)) {
+            case OOXML, OLE2 -> new ExcelReader().sheetNames(path);
+            default -> List.of();
+        };
+    }
+
+    /** Empty if the sheet has no data. */
+    Optional<FileLayout> detectSheet(Path path, String sheet) {
+        List<DataRow> rows = readSheet(path, Optional.of(sheet));
+        return rows.stream().allMatch(DataRow::isEmpty)
+                ? Optional.empty()
+                : Optional.of(describe(path, Optional.empty(), Optional.of(sheet), rows, OptionalInt.empty()));
+    }
+
+    private List<DataRow> readSheet(Path path, Optional<String> sheet) {
+        return new ExcelReader().readRows(new ExcelSource(path, sheet, 1, true, Optional.empty()));
+    }
+
+    private void requireFile(Path path) {
         if (!Files.isRegularFile(path)) {
             throw new ComparatorException("No se encontró el archivo: " + path);
         }
+    }
+
+    FileLayout detect(Path path, Optional<String> sheet) {
+        requireFile(path);
         return switch (formatOf(path)) {
             // The Excel reader explains why the old format is not accepted.
             case OOXML, OLE2 -> detectExcel(path, sheet);
@@ -79,8 +108,7 @@ class LayoutDetector {
     }
 
     private FileLayout detectExcel(Path path, Optional<String> sheet) {
-        List<DataRow> rows = new ExcelReader().readRows(new ExcelSource(path, sheet, 1, true, Optional.empty()));
-        return describe(path, Optional.empty(), sheet, rows, OptionalInt.empty());
+        return describe(path, Optional.empty(), sheet, readSheet(path, sheet), OptionalInt.empty());
     }
 
     private FileLayout detectCsv(Path path, Optional<String> sheet) {

@@ -49,15 +49,28 @@ public class ExcelReader {
         return readSheets(source).values().iterator().next();
     }
 
+    /** Names of the sheets in the order of the file, also the hidden ones, without the ones that only have a chart. */
+    public List<String> sheetNames(Path path) {
+        return open(path, file -> List.copyOf(listSheets(new XSSFReader(file)).keySet()));
+    }
+
     private Map<String, List<DataRow>> readSheets(ExcelSource source) {
-        requireXlsx(source.path());
-        try (OPCPackage file = OPCPackage.open(source.path().toFile(), PackageAccess.READ)) {
-            return readSheets(file, source);
+        return open(source.path(), file -> readSheets(file, source));
+    }
+
+    private interface Reading<T> {
+        T from(OPCPackage file) throws IOException, OpenXML4JException, SAXException, ParserConfigurationException;
+    }
+
+    private <T> T open(Path path, Reading<T> reading) {
+        requireXlsx(path);
+        try (OPCPackage file = OPCPackage.open(path.toFile(), PackageAccess.READ)) {
+            return reading.from(file);
         } catch (ComparatorException e) {
             throw e;
         } catch (IOException | OpenXML4JException | SAXException | ParserConfigurationException
                 | RuntimeException e) {
-            throw unreadable(source.path(), e);
+            throw unreadable(path, e);
         }
     }
 
@@ -165,8 +178,7 @@ public class ExcelReader {
     }
 
     /** Never chooses a sheet silently: comparing the wrong one could look like a valid result. */
-    private Map<String, PackagePartName> findSheets(XSSFReader reader, ExcelSource source)
-            throws IOException, OpenXML4JException {
+    private Map<String, PackagePartName> listSheets(XSSFReader reader) throws IOException, OpenXML4JException {
         Map<String, PackagePartName> sheets = new LinkedHashMap<>();
         XSSFReader.SheetIterator iterator = (XSSFReader.SheetIterator) reader.getSheetsData();
         while (iterator.hasNext()) {
@@ -176,7 +188,12 @@ public class ExcelReader {
                 sheets.put(iterator.getSheetName(), iterator.getSheetPart().getPartName());
             }
         }
+        return sheets;
+    }
 
+    private Map<String, PackagePartName> findSheets(XSSFReader reader, ExcelSource source)
+            throws IOException, OpenXML4JException {
+        Map<String, PackagePartName> sheets = listSheets(reader);
         if (source.sheets().contains(ExcelSource.ALL_SHEETS)) {
             return sheets;
         }

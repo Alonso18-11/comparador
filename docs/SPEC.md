@@ -704,6 +704,8 @@ Ninguno cambia el resultado de una comparación.
 
 - **Fila que no parece un registro.** El motor ignora filas por el texto con el que empiezan, no por su número. Al ignorarla se usa el texto completo de su primera celda. El aviso muestra ese texto y cuántas filas se van a ignorar: "Se ignorarán 3 filas que empiezan con 'Elaborado por QA'". Si algún registro empieza igual, no se ofrece ignorarla y se explica. Las filas con el mismo texto se preguntan juntas. Sin respuesta, la fila se incluye: nunca se ignora sin decirlo.
 - **Subtotales y totales.** `init` ya los ignora. La pantalla 2 lo informa con la cantidad de filas, y el resumen del resultado muestra "Filas ignoradas".
+- **Varias hojas.** Si solo una tiene registros, ya sale elegida. Dos hojas se pueden usar juntas si su tabla empieza en la misma fila y tiene las mismas columnas, aunque estén en otro orden. Si no, se explica y no se continúa.
+- **Un `.xlsx` que por dentro no es Excel** es un error en la pantalla 1. No se intenta leer como CSV.
 - **Fechas ambiguas.** Es un punto más por revisar: "Las fechas de la izquierda se pueden leer de dos formas", con `Día/mes` y `Mes/día`. Sin respuesta se usa día/mes, y la pantalla de resultado lo dice: "Las fechas de la izquierda se leyeron como día/mes, sin confirmar".
 - **Clave.** La tabla tiene además `Tipo` (Texto o Fecha), `Quitar` y `Agregar fila`. Sin ellos no se podría completar una clave.
 - **Valores equivalentes.** La lista tiene además la columna del reporte a la que pertenecen, porque en el motor son de una sola columna. Una lista común podría aceptar en una columna algo que ahí es un error, y dar un `CUADRA` falso. Los pares con un valor en común forman un solo grupo.
