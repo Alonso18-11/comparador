@@ -113,6 +113,38 @@ Diferencia,07773312,,MONTO / IMPORTE,1310.90,1301.90
 
 En una query, `fila` es la posición en el resultado. Usa `ORDER BY` para que no cambie de una ejecución a otra.
 
+## Ejemplo: Excel contra query
+
+[report.xlsx](examples/report.xlsx) es un reporte inventado con lo que suele complicar una comparación: un título encima de la tabla, una fila de totales y algunos montos y fechas guardados como texto.
+
+```
+java -jar target/comparador.jar examples/example-excel.yml
+```
+
+```
+Izquierda:   examples\report.xlsx
+Derecha:     examples\cuotas-vencimiento.sql
+
+                              Izquierda            Derecha
+Registros                            15                 15
+Suma de montos                  8768.49           10476.19
+Solo en este lado                     1                  1
+...
+Diferencias                           2
+
+Resultado: NO CUADRA
+```
+
+```
+tipo,clave,fila,columna,valor_izquierdo,valor_derecho
+Solo en izquierda,52011873,17,,,
+Solo en derecha,48127706,13,,,
+Diferencia,41936027,,MONTO / IMPORTE,763.2,736.20
+Diferencia,09120045,,FECHA VENC. / VENCIMIENTO,2026-05-02,2026-02-05
+```
+
+En la última línea, el día y el mes están invertidos: el reporte dice 2 de mayo y la base, 5 de febrero.
+
 ## Configuración
 
 ```yaml

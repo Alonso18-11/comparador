@@ -1,0 +1,5 @@
+-- Cuotas vigentes con su fecha de vencimiento.
+SELECT DOCUMENTO, IMPORTE, VENCIMIENTO
+FROM CUOTAS
+WHERE ESTADO = 'VIGENTE'
+ORDER BY DOCUMENTO;

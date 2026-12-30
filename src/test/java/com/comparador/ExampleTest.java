@@ -36,4 +36,18 @@ class ExampleTest {
         assertEquals(1, result.differences().size());
         assertEquals(new RecordKey(List.of("07773312")), result.differences().get(0).key());
     }
+
+    @Test
+    void excelExampleHasOneProblemOfEachKind() {
+        ComparisonResult result =
+                new FileComparison().run(new ConfigReader().read(Path.of("examples", "example-excel.yml")));
+
+        assertFalse(result.matches());
+        assertEquals(List.of(new RecordKey(List.of("52011873"))), result.onlyInLeft());
+        assertEquals(List.of(new RecordKey(List.of("48127706"))), result.onlyInRight());
+        assertEquals(List.of(new RecordKey(List.of("41936027")), new RecordKey(List.of("09120045"))),
+                result.differences().stream().map(difference -> difference.key()).toList());
+        assertEquals(List.of(), result.invalidAmountsLeft());
+        assertEquals(List.of(), result.invalidDatesLeft());
+    }
 }

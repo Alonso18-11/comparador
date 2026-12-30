@@ -1,0 +1,31 @@
+# Datos inventados. Ejecutar desde la carpeta del proyecto:
+#   java -jar target/comparador.jar examples/example-excel.yml
+name: "Reporte Excel contra query"
+left:
+  type: excel
+  path: "examples/report.xlsx"
+  firstRow: 3               # las filas 1 y 2 son el título
+  totalLabel: "TOTAL"
+  thousandsSeparator: ","   # algunos montos vienen como texto: 1,301.90
+  dateFormat: "dd/MM/yyyy"  # algunas fechas vienen como texto: 05/02/2026
+right:
+  type: query
+  # INIT crea la base de práctica en memoria. Con una base real no se usa.
+  url: "jdbc:h2:mem:practica;MODE=DB2;INIT=RUNSCRIPT FROM 'examples/practice-db.sql'"
+  queryFile: "examples/cuotas-vencimiento.sql"
+key:
+  left: ["DNI"]
+  right: ["DOCUMENTO"]
+compare:
+  - left: "MONTO"
+    right: "IMPORTE"
+    type: amount
+    tolerance: 0.01
+  - left: "FECHA VENC."
+    right: "VENCIMIENTO"
+    type: date
+totals:
+  left: "MONTO"
+  right: "IMPORTE"
+report:
+  path: "reports/"

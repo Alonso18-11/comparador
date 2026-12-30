@@ -1,24 +1,25 @@
--- Base de práctica con datos inventados. Se crea en memoria al ejecutar example-query.yml.
+-- Base de práctica con datos inventados. Se crea en memoria al ejecutar los ejemplos con query.
 CREATE TABLE CUOTAS (
-    DOCUMENTO VARCHAR(8),
-    IMPORTE   DECIMAL(12, 2),
-    ESTADO    VARCHAR(10)
+    DOCUMENTO   VARCHAR(8),
+    IMPORTE     DECIMAL(12, 2),
+    VENCIMIENTO DATE,
+    ESTADO      VARCHAR(10)
 );
 
-INSERT INTO CUOTAS (DOCUMENTO, IMPORTE, ESTADO) VALUES
-    ('04172893',  493.25, 'VIGENTE'),
-    ('31860427',  974.27, 'VIGENTE'),
-    ('00718294',  120.00, 'VIGENTE'),
-    ('41936027',  736.20, 'VIGENTE'),
-    ('07773312', 1301.90, 'VIGENTE'),
-    ('09120045',   75.50, 'VIGENTE'),
-    ('70011223',  432.18, 'VIGENTE'),
-    ('01234098', 1112.20, 'VIGENTE'),
-    ('08005561', 1504.72, 'VIGENTE'),
-    ('33218840',  640.00, 'VIGENTE'),
-    ('00090417',   87.65, 'VIGENTE'),
-    ('72650039',  519.99, 'VIGENTE'),
-    ('05544781',  333.33, 'VIGENTE'),
-    ('48127706', 2045.10, 'VIGENTE'),
-    ('06677889',   99.90, 'VIGENTE'),
-    ('02468135',  150.25, 'ANULADO');
+INSERT INTO CUOTAS (DOCUMENTO, IMPORTE, VENCIMIENTO, ESTADO) VALUES
+    ('04172893',  493.25, '2026-01-15', 'VIGENTE'),
+    ('31860427',  974.27, '2026-01-15', 'VIGENTE'),
+    ('00718294',  120.00, '2026-01-20', 'VIGENTE'),
+    ('41936027',  736.20, '2026-01-20', 'VIGENTE'),
+    ('07773312', 1301.90, '2026-02-05', 'VIGENTE'),
+    ('09120045',   75.50, '2026-02-05', 'VIGENTE'),
+    ('70011223',  432.18, '2026-02-10', 'VIGENTE'),
+    ('01234098', 1112.20, '2026-02-10', 'VIGENTE'),
+    ('08005561', 1504.72, '2026-02-28', 'VIGENTE'),
+    ('33218840',  640.00, '2026-02-28', 'VIGENTE'),
+    ('00090417',   87.65, '2026-03-05', 'VIGENTE'),
+    ('72650039',  519.99, '2026-03-05', 'VIGENTE'),
+    ('05544781',  333.33, '2026-03-12', 'VIGENTE'),
+    ('48127706', 2045.10, '2026-03-12', 'VIGENTE'),
+    ('06677889',   99.90, '2026-03-31', 'VIGENTE'),
+    ('02468135',  150.25, '2026-03-31', 'ANULADO');
