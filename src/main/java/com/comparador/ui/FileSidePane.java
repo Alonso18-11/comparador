@@ -4,7 +4,6 @@ import com.comparador.draft.SourceFile;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
-import javafx.concurrent.Task;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -70,24 +69,13 @@ class FileSidePane extends VBox {
     /** Reads the file without freezing the window. */
     void choose(Path path) {
         int attempt = side.startReading(path);
-        Task<SourceFile> reading = new Task<>() {
-            @Override
-            protected SourceFile call() {
-                return SourceFile.read(path);
-            }
-        };
-        reading.setOnSucceeded(event -> {
-            side.loaded(attempt, reading.getValue());
+        Background.run("read-file", () -> SourceFile.read(path), file -> {
+            side.loaded(attempt, file);
+            show();
+        }, error -> {
+            side.failed(attempt, error);
             show();
         });
-        reading.setOnFailed(event -> {
-            side.failed(attempt, reading.getException());
-            show();
-        });
-        Thread thread = new Thread(reading, "read-file");
-        // Closing the window ends the program even if a file is still being read.
-        thread.setDaemon(true);
-        thread.start();
         show();
     }
 

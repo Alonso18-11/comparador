@@ -124,12 +124,12 @@
     -fx-background-color: #8a8a8a, #d6d6d6;
 }
 
-.button:default {
+.button.primary {
     -fx-background-color: #0067b8, #e4e4e4;
     -fx-background-insets: 0, 2px;
 }
 
-.button:default:hover {
+.button.primary:hover {
     -fx-background-color: #0067b8, #d6d6d6;
 }
 
@@ -249,4 +249,170 @@
     /* The design draws the error sign as a circle. */
     -fx-background-color: #b3261e;
     -fx-background-radius: 10px;
+}
+
+/* Lists to choose from */
+
+.combo-box {
+    -fx-min-height: 28px;
+    -fx-max-height: 28px;
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent #dcdcdc transparent transparent;
+}
+
+.combo-box:focused {
+    -fx-border-color: #0067b8;
+}
+
+.combo-box > .list-cell {
+    -fx-padding: 0 4px 0 8px;
+    -fx-text-fill: #111111;
+    -fx-background-color: transparent;
+}
+
+.combo-box > .arrow-button {
+    -fx-padding: 0 8px 0 4px;
+    -fx-background-color: transparent;
+}
+
+.combo-box > .arrow-button > .arrow {
+    -fx-background-color: #444444;
+    -fx-background-insets: 0;
+    -fx-padding: 3px 4px 3px 4px;
+}
+
+.combo-box-popup > .list-view {
+    -fx-background-color: #8a8a8a, #ffffff;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 0;
+    -fx-padding: 1px;
+    -fx-effect: none;
+}
+
+.list-view {
+    -fx-background-color: #a0a0a0, #ffffff;
+    -fx-background-insets: 0, 1px;
+    -fx-padding: 1px;
+}
+
+.list-view .list-cell {
+    -fx-cell-size: 25px;
+    -fx-padding: 0 8px 0 8px;
+    -fx-text-fill: #111111;
+    -fx-background-color: #ffffff;
+}
+
+.list-view .list-cell:filled:hover {
+    -fx-background-color: #ececec;
+}
+
+.list-view .list-cell:filled:selected {
+    -fx-background-color: #cde4f7;
+}
+
+/* Step 2 */
+
+.review {
+    -fx-spacing: 16px;
+}
+
+.tables {
+    -fx-spacing: 20px;
+    -fx-alignment: top-left;
+}
+
+.sections {
+    -fx-spacing: 14px;
+}
+
+.section {
+    -fx-spacing: 6px;
+}
+
+.equivalents {
+    -fx-min-width: 400px;
+    -fx-max-width: 400px;
+}
+
+.table {
+    -fx-background-color: #a0a0a0, #ffffff;
+    -fx-background-insets: 0, 1px;
+    -fx-padding: 1px;
+}
+
+.table-header {
+    -fx-min-height: 25px;
+    -fx-background-color: #a0a0a0, #e9e9e9;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.table-header > .cell {
+    -fx-alignment: center-left;
+    -fx-padding: 0 8px 0 8px;
+    -fx-border-color: transparent #c4c4c4 transparent transparent;
+}
+
+.table-row {
+    -fx-min-height: 29px;
+    -fx-border-color: transparent transparent #dcdcdc transparent;
+}
+
+.table-row > .cell {
+    -fx-border-color: transparent #dcdcdc transparent transparent;
+}
+
+.table-row > .cell .text-field {
+    -fx-background-color: #ffffff;
+}
+
+.table-row > .cell .text-field:focused {
+    -fx-background-color: #0067b8, #ffffff;
+}
+
+.table-row > .cell .button {
+    -fx-min-height: 24px;
+    -fx-max-height: 24px;
+    -fx-padding: 0 10px 0 10px;
+}
+
+.below-table {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+}
+
+.notice {
+    -fx-alignment: center-left;
+    -fx-min-height: 35px;
+    -fx-padding: 3px 6px 3px 9px;
+    -fx-spacing: 8px;
+    -fx-border-color: transparent transparent #dcdcdc transparent;
+}
+
+.warning-icon {
+    -fx-alignment: bottom-center;
+    -fx-min-width: 17px;
+    -fx-min-height: 15px;
+    -fx-max-height: 15px;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #111111;
+    -fx-shape: "M 8.5 0 L 17 15 L 0 15 Z";
+    -fx-background-color: #f2b600;
+}
+
+.done-icon {
+    -fx-alignment: center;
+    -fx-min-width: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #0b6a0b;
+}
+
+.dialog-pane {
+    -fx-background-color: #f0f0f0;
+}
+
+.dialog-pane > .content {
+    -fx-padding: 12px;
 }

@@ -12,8 +12,7 @@ import javafx.scene.layout.VBox;
 /** First step: choosing both files. */
 class FilesPane extends StepPane {
 
-    private final FilesStep step = new FilesStep();
-    private final Button next = new Button("Siguiente");
+    final FilesStep step = new FilesStep();
     private final Runnable onChange;
 
     final FileSidePane left;
@@ -24,6 +23,7 @@ class FilesPane extends StepPane {
      * @param onNext called when the user wants to go to the next step
      */
     FilesPane(Runnable onChange, Runnable onNext) {
+        super(new Button("Siguiente"));
         this.onChange = onChange;
         left = new FileSidePane("Izquierda", step.left, this::update);
         right = new FileSidePane("Derecha", step.right, this::update);
@@ -41,9 +41,7 @@ class FilesPane extends StepPane {
         openConfig.setDisable(true);
         secondaryActions.getChildren().add(openConfig);
 
-        next.setDefaultButton(true);
-        next.setOnAction(event -> onNext.run());
-        mainActions.getChildren().add(next);
+        primary.setOnAction(event -> onNext.run());
         update();
     }
 
@@ -69,7 +67,7 @@ class FilesPane extends StepPane {
 
     private void update() {
         status.setText(step.status());
-        next.setDisable(!step.canContinue());
+        primary.setDisable(!step.canContinue());
         onChange.run();
     }
 }

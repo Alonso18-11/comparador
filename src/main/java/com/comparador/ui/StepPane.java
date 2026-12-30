@@ -1,5 +1,6 @@
 package com.comparador.ui;
 
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -14,8 +15,13 @@ class StepPane extends BorderPane {
     final Label status = new Label();
     /** Going back and forward goes to the right. */
     final HBox mainActions = new HBox();
+    /** The one that Enter presses. */
+    final Button primary;
 
-    StepPane() {
+    StepPane(Button primary) {
+        this.primary = primary;
+        primary.getStyleClass().add("primary");
+        mainActions.getChildren().add(primary);
         getStyleClass().add("step");
         secondaryActions.getStyleClass().add("actions");
         mainActions.getStyleClass().add("actions");
@@ -24,5 +30,10 @@ class StepPane extends BorderPane {
         HBox bar = new HBox(secondaryActions, status, space, mainActions);
         bar.getStyleClass().add("bottom-bar");
         setBottom(bar);
+    }
+
+    /** Only one button of the whole window can answer to Enter, even if the others are not visible. */
+    void setActive(boolean active) {
+        primary.setDefaultButton(active);
     }
 }
