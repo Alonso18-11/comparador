@@ -35,7 +35,9 @@ public final class Dates {
     }
 
     public static String withoutInnerSpaces(String text) {
-        return SPACED_SEPARATOR.matcher(text).replaceAll("$1");
+        // Almost no text has spaces, and in a large file looking for the separators in all of them is slow.
+        boolean spaces = text.chars().anyMatch(c -> c == '\u00A0' || Character.isWhitespace(c));
+        return spaces ? SPACED_SEPARATOR.matcher(text).replaceAll("$1") : text;
     }
 
     /** Empty result if the text is not a date in the expected format, or if that day does not exist. */

@@ -329,6 +329,142 @@ class InitTest {
         assertSameResult("example-agencies.yml", agencies);
     }
 
+    @Test
+    @DisplayName("SPEC 108: finds the key even if every identifier lost its zeros, and warns about it")
+    void findsKeyWithLostZeros() throws IOException {
+        String left = write("left.csv", "DNI,MONTO\n01234567,10.50\n00718294,20.00\n04172893,30.00\n");
+
+        String draft = init(left, write("right.csv", "DOC,IMPORTE\n1234567,10.50\n718294,20.00\n4172893,30.00\n"));
+        assertTrue(draft.contains("# Ceros iniciales perdidos: 3 registros."), draft);
+        assertTrue(draft.contains("key:\n  left: [\"DNI\"]\n  right: [\"DOC\"]\ncompare:"), draft);
+        assertTrue(draft.contains("  - left: \"MONTO\"\n    right: \"IMPORTE\"\n    type: amount"), draft);
+
+        assertFalse(initAgain(left, left).contains("Ceros iniciales"));
+    }
+
+    @Test
+    @DisplayName("SPEC 112: with several payments for each client, proposes the client and the date")
+    void proposesDateInTheKey() throws IOException {
+        String left = write("left.csv", """
+                FECHA,DNI,MONTO
+                15/01/2026,04172893,10.50
+                15/02/2026,04172893,20.00
+                15/01/2026,31860427,30.00
+                15/02/2026,31860427,40.00
+                """);
+        String right = write("right.csv", """
+                DOC,FEC_PAGO,MONTO
+                31860427,2026-02-15,40.00
+                04172893,2026-01-15,10.50
+                04172893,2026-02-15,21.00
+                31860427,2026-01-15,30.00
+                """);
+
+        String draft = init(left, right);
+
+        assertTrue(draft.contains("""
+                key:
+                  left: ["FECHA", "DNI"]
+                  right: ["FEC_PAGO", "DOC"]
+                  types: ["date", "text"]
+                """), draft);
+        assertFalse(draft.contains("Ceros iniciales"), draft);
+        ComparisonResult result = compare(draft);
+        assertEquals(4, result.inBoth().size());
+        assertEquals(1, result.differences().size());
+    }
+
+    @Test
+    void prefersKeyWithoutDates() throws IOException {
+        String file = write("left.csv", "FECHA,DNI\n15/01/2026,01\n16/01/2026,02\n");
+
+        assertTrue(init(file, file).contains("key:\n  left: [\"DNI\"]\n"));
+    }
+
+    @Test
+    @DisplayName("SPEC 114: the other side decides if the dates are day/month or month/day")
+    void decidesDateOrderWithTheOtherSide() throws IOException {
+        String chosen = "Se eligió el orden que más coincide con el otro lado.";
+        String warning = "Revisa cuál es el orden correcto.";
+        String months = write("months.csv", "DNI,FECHA\n01,03-05-2026\n02,04-06-2026\n03,07-07-2026\n");
+        String iso = write("iso.csv", "DNI,FECHA\n01,2026-03-05\n02,2026-04-06\n03,2026-07-07\n");
+        String days = write("days.csv", "DNI,FECHA\n01,05/03/2026\n02,06/04/2026\n03,07/07/2026\n");
+        String other = write("other.csv", "DNI,FECHA\n01,2026-09-01\n02,2026-09-02\n03,2026-07-07\n");
+
+        String draft = init(months, iso);
+        assertTrue(side(draft, "left").contains("como día/mes. " + chosen + "\n  dateFormat: \"MM-dd-yyyy\"\n"), draft);
+        assertTrue(compare(draft).matches(), draft);
+
+        draft = initAgain(iso, days);
+        assertTrue(side(draft, "right").contains("como mes/día. " + chosen + "\n  dateFormat: \"dd/MM/yyyy\"\n"), draft);
+
+        // Ambiguous in both sides, or without anything in common: nobody can tell.
+        draft = initAgain(months, days);
+        assertTrue(side(draft, "left").contains(warning + "\n  dateFormat: \"dd-MM-yyyy\"\n"), draft);
+        assertTrue(side(draft, "right").contains(warning + "\n  dateFormat: \"dd/MM/yyyy\"\n"), draft);
+        draft = initAgain(months, other);
+        assertTrue(side(draft, "left").contains(warning + "\n  dateFormat: \"dd-MM-yyyy\"\n"), draft);
+    }
+
+    @Test
+    @DisplayName("SPEC 112 and 114: decides the order of the dates even if they are part of the key")
+    void decidesDateOrderInTheKey() throws IOException {
+        String left = write("left.csv", "DNI,FECHA\n01,03/05/2026\n01,04/05/2026\n02,03/05/2026\n02,04/05/2026\n");
+        String right = write("right.csv", "DNI,FECHA\n01,2026-03-05\n01,2026-04-05\n02,2026-03-05\n02,2026-04-05\n");
+
+        String draft = init(left, right);
+
+        assertTrue(side(draft, "left").contains("  dateFormat: \"MM/dd/yyyy\"\n"), draft);
+        assertTrue(draft.contains("  types: [\"text\", \"date\"]\n"), draft);
+        assertTrue(compare(draft).matches(), draft);
+    }
+
+    @Test
+    @DisplayName("SPEC 113: init recognizes dates with spaces")
+    void recognizesDatesWithSpaces() throws IOException {
+        String draft = init(write("left.csv", "DNI,FECHA\n01,2026 - 03 - 25\n02,2026 - 04 - 06\n"),
+                write("right.csv", "DNI,FECHA\n01,25 / 03 / 2026\n02,06 / 04 / 2026\n"));
+
+        assertTrue(draft.contains("    type: date\n"), draft);
+        assertTrue(side(draft, "right").contains("  dateFormat: \"dd/MM/yyyy\"\n"), draft);
+        assertTrue(compare(draft).matches(), draft);
+    }
+
+    @Test
+    @DisplayName("SPEC 115: a title in two cells is not a record of a table with two columns")
+    void ignoresTitlesInTwoCells() throws IOException {
+        String records = "DNI,MONTO\n04172893,10.50\n31860427,20.00\nTOTAL,30.50\n";
+        String right = write("right.csv", BASE);
+
+        String side = side(init(write("one.csv",
+                "Reporte de pagos,\nFecha:,05/03/2026\nUsuario:,QA\n" + records), right), "left");
+        assertTrue(side.contains("  firstRow: 4 ") && side.contains("  header: true"), side);
+
+        side = side(initAgain(write("two.csv",
+                "Usuario:,QA\nFecha:,05/03/2026\n\nHora:,10:30\n" + records), right), "left");
+        assertTrue(side.contains("  firstRow: 5 ") && side.contains("  header: true"), side);
+    }
+
+    @Test
+    @DisplayName("SPEC 116: records above a row of names are never left out")
+    void keepsRecordsAboveNames() throws IOException {
+        String right = write("right.csv", BASE);
+        for (String content : new String[] {
+            "DNI,MONTO\n04172893,10.50\nNota,PENDIENTE\n31860427,20.00\n",
+            "COD,MONTO\nA012,10.50\nNota,PENDIENTE\n31860427,20.00\n",
+            "NOMBRE,MONTO\nAna,10.50\nEva,PENDIENTE\nJuan,20.00\n",
+            "NOMBRE,MONTO\nAna,10.50\nEva,PENDIENTE\n31860427,20.00\nJuan,20.00\nRosa,5.00\n"}) {
+            Files.deleteIfExists(Path.of(file("draft.yml")));
+            String side = side(init(write("left.csv", content), right), "left");
+            assertTrue(side.contains("  firstRow: 1\n  header: true"), content + side);
+        }
+    }
+
+    private String initAgain(String left, String right) throws IOException {
+        Files.delete(Path.of(file("draft.yml")));
+        return init(left, right);
+    }
+
     private ComparisonResult compare(String draft) throws IOException {
         return new FileComparison().run(new ConfigReader().read(Path.of(write("config.yml", draft))));
     }

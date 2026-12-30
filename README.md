@@ -53,6 +53,12 @@ java -jar target/comparador.jar init reporte.xlsx original.csv mi-config.yml
 
 Detecta el formato de cada archivo, dónde empieza la tabla, los subtotales, la clave, las columnas que se corresponden y su tipo. Usa solo reglas y no envía nada fuera del equipo.
 
+También resuelve casos frecuentes en reportes reales:
+
+- Encuentra la clave aunque un lado haya perdido los ceros iniciales, y lo advierte.
+- Si un cliente tiene varios pagos, propone cliente y fecha como clave.
+- Si `03/05/2026` puede ser marzo o mayo, lo decide con las fechas del otro archivo. Si no puede, lo advierte.
+
 **Revisa el borrador antes de comparar**, sobre todo la clave: los comentarios indican lo que no es seguro. Si un Excel tiene varias hojas, elige una con `reporte.xlsx#Hoja`. Nunca sobrescribe un archivo.
 
 ## Ejemplo: CSV contra CSV

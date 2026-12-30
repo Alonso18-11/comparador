@@ -5,24 +5,63 @@ import com.comparador.compare.Dates;
 import com.comparador.data.DataRow;
 import com.comparador.data.ValueFormat;
 import java.text.Normalizer;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Values of one side, by column. */
 class SideData {
 
+    /** Only of numbers, and "000" keeps one. */
+    private static final Pattern LEADING_ZEROS = Pattern.compile("^0+(?=[0-9]+$)");
+
     final FileLayout layout;
     final FormatDetector.Formats formats;
-    final List<List<String>> filled = new ArrayList<>();
+    /** Values of each column, without the empty ones. */
+    final List<List<String>> filled;
 
     private final ValueFormat format;
     private final Dates dates;
+    /** Each text is read only once: a large file repeats the same dates many times. */
+    private final Map<String, Optional<LocalDate>> readDates = new HashMap<>();
+    private final Map<Integer, Boolean> dateColumns = new HashMap<>();
+    private final Map<Integer, List<String>> keyValues = new HashMap<>();
 
     SideData(FileLayout layout) {
+        this(layout, filledValues(layout));
+    }
+
+    private SideData(FileLayout layout, List<List<String>> filled) {
+        this(layout, filled, new FormatDetector().detect(filled));
+    }
+
+    private SideData(FileLayout layout, List<List<String>> filled, FormatDetector.Formats formats) {
         this.layout = layout;
+        this.filled = filled;
+        this.formats = formats;
+        this.format = formats.toValueFormat();
+        this.dates = new Dates(format.dateFormat());
+    }
+
+    /** The same side, reading month/day instead of day/month. */
+    SideData withSwappedDates() {
+        return new SideData(layout, filled, formats.withSwappedDates());
+    }
+
+    /** The same side, once the other one has confirmed the order of its dates. */
+    SideData decided() {
+        return new SideData(layout, filled, formats.decided());
+    }
+
+    private static List<List<String>> filledValues(FileLayout layout) {
+        List<List<String>> filled = new ArrayList<>();
         for (int column = 0; column < layout.columns().size(); column++) {
             List<String> values = new ArrayList<>();
             for (DataRow row : layout.records()) {
@@ -33,9 +72,7 @@ class SideData {
             }
             filled.add(values);
         }
-        this.formats = new FormatDetector().detect(filled);
-        this.format = formats.toValueFormat();
-        this.dates = new Dates(format.dateFormat());
+        return filled;
     }
 
     int columnCount() {
@@ -43,7 +80,7 @@ class SideData {
     }
 
     /** Empty cells at the end of a row may be missing. */
-    String value(DataRow row, int column) {
+    private static String value(DataRow row, int column) {
         return column < row.values().size() ? row.values().get(column) : "";
     }
 
@@ -59,8 +96,47 @@ class SideData {
                 .replaceAll("[^\\p{L}\\p{N}]", "").toLowerCase(Locale.ROOT);
     }
 
-    Set<String> distinct(int column) {
-        return new HashSet<>(filled.get(column));
+    /** Without the empty ones, and written as in {@link #keyValues}. */
+    Set<String> distinctKeyValues(int column) {
+        Set<String> values = new HashSet<>(keyValues(column));
+        values.remove("");
+        return values;
+    }
+
+    /**
+     * Value of each record to look for the key: the same date is the same text, and an identifier does not have
+     * its leading zeros, because one of the sides can have lost them.
+     */
+    List<String> keyValues(int column) {
+        return keyValues.computeIfAbsent(column, c -> layout.records().stream().map(row -> {
+            String value = value(row, c);
+            if (isDate(c) && isDate(value)) {
+                return toIso(value);
+            }
+            return value.startsWith("0") ? LEADING_ZEROS.matcher(value).replaceFirst("") : value;
+        }).toList());
+    }
+
+    /** Position of each record whose key is only once, by its key. */
+    Map<List<String>, Integer> uniqueRecords(List<Integer> columns) {
+        Map<List<String>, Integer> records = new HashMap<>();
+        Set<List<String>> repeated = new HashSet<>();
+        for (int i = 0; i < layout.records().size(); i++) {
+            List<String> key = keyOf(i, columns);
+            if (records.put(key, i) != null) {
+                repeated.add(key);
+            }
+        }
+        records.keySet().removeAll(repeated);
+        return records;
+    }
+
+    List<String> keyOf(int record, List<Integer> columns) {
+        return columns.stream().map(column -> keyValues(column).get(record)).toList();
+    }
+
+    String value(int record, int column) {
+        return value(layout.records().get(record), column);
     }
 
     boolean isAmount(int column) {
@@ -73,11 +149,11 @@ class SideData {
     }
 
     boolean isDate(int column) {
-        return FormatDetector.mostly(filled.get(column), this::isDate);
+        return dateColumns.computeIfAbsent(column, c -> FormatDetector.mostly(filled.get(c), this::isDate));
     }
 
     private boolean isDate(String value) {
-        return FormatDetector.looksLikeDate(value) && dates.parse(value).isPresent();
+        return readDate(value).isPresent();
     }
 
     /** True for 1, 2, 3...: it matches in both sides even if the records are different. */
@@ -96,11 +172,22 @@ class SideData {
     }
 
     /** The same amount or date gives the same text, whatever its format in each side. */
-    String comparable(DataRow row, int column) {
-        String value = value(row, column);
+    String comparable(int record, int column) {
+        String value = value(record, column);
         if (FormatDetector.isAmount(value, format)) {
             return Amounts.parse(value, format).orElseThrow().stripTrailingZeros().toPlainString();
         }
-        return isDate(value) ? dates.parse(value).orElseThrow().toString() : value;
+        return isDate(value) ? toIso(value) : value;
+    }
+
+    private String toIso(String date) {
+        return readDate(date).orElseThrow().toString();
+    }
+
+    private Optional<LocalDate> readDate(String value) {
+        if (!FormatDetector.looksLikeDate(value)) {
+            return Optional.empty();
+        }
+        return readDates.computeIfAbsent(value, dates::parse);
     }
 }

@@ -1,6 +1,5 @@
 package com.comparador.draft;
 
-import com.comparador.data.DataRow;
 import com.comparador.draft.Proposal.Pair;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -66,14 +65,14 @@ class KeyFinder {
     private List<Pair> findPairs() {
         List<Set<String>> rightValues = new ArrayList<>();
         for (int column = 0; column < right.columnCount(); column++) {
-            rightValues.add(canBeKey(right, column) ? right.distinct(column) : Set.of());
+            rightValues.add(canBeKey(right, column) ? right.distinctKeyValues(column) : Set.of());
         }
         List<Candidate> candidates = new ArrayList<>();
         for (int l = 0; l < left.columnCount(); l++) {
             if (!canBeKey(left, l)) {
                 continue;
             }
-            Set<String> values = left.distinct(l);
+            Set<String> values = left.distinctKeyValues(l);
             for (int r = 0; r < right.columnCount(); r++) {
                 double overlap = overlap(values, rightValues.get(r));
                 if (overlap >= 0.5) {
@@ -157,8 +156,8 @@ class KeyFinder {
     private Keys read(SideData side, List<Integer> columns) {
         Map<List<String>, Integer> times = new HashMap<>();
         int incomplete = 0;
-        for (DataRow row : side.layout.records()) {
-            List<String> key = columns.stream().map(column -> side.value(row, column)).toList();
+        for (int record = 0; record < side.layout.records().size(); record++) {
+            List<String> key = side.keyOf(record, columns);
             if (key.contains("")) {
                 incomplete++;
             } else {
@@ -178,11 +177,12 @@ class KeyFinder {
         return Math.max(1, count * 5 / 100);
     }
 
-    /** Among the ones with almost the same matches, the least repeated and then the first columns. */
+    /** Among the ones with almost the same matches, the least repeated, then without dates and then the first columns. */
     private Optional<Key> best(List<Key> keys) {
         int most = keys.stream().mapToInt(Key::common).max().orElse(0);
         return keys.stream()
                 .filter(key -> key.common() >= most - tolerated(most))
-                .min(Comparator.comparingInt(Key::repeated));
+                .min(Comparator.comparingInt(Key::repeated).thenComparingLong(
+                        key -> key.columns().stream().filter(pair -> left.isDate(pair.left())).count()));
     }
 }

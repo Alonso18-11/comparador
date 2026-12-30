@@ -7,9 +7,12 @@ import java.util.List;
  * Columns suggested for the draft.
  *
  * @param key columns that identify a record; empty if none is reliable
+ * @param keyTypes how each column of the key is compared: as text or as a date
+ * @param lostZeros records found in both sides whose key only matches without its leading zeros
  * @param matches columns to compare
  */
-record Proposal(Side left, Side right, List<Pair> key, List<Match> matches) {
+record Proposal(Side left, Side right, List<Pair> key, List<ColumnRule.Type> keyTypes, int lostZeros,
+        List<Match> matches) {
 
     /** Positions of a column in each side. */
     record Pair(int left, int right) {

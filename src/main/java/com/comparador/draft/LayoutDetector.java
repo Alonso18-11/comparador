@@ -171,11 +171,46 @@ class LayoutDetector {
     /** Titles have fewer values than the records. Without any row that looks like one, the table has no data. */
     private int findFirstRecord(List<DataRow> rows, int usualValues) {
         for (int i = 0; i < rows.size(); i++) {
-            if (countValues(rows.get(i)) >= usualValues && hasData(rows.get(i)) && totalLabel(rows.get(i)).isEmpty()) {
-                return i;
+            if (isRecord(rows.get(i), usualValues)) {
+                return skipTitlesInTwoCells(rows, i, usualValues);
             }
         }
         return rows.size();
+    }
+
+    /**
+     * A title such as "Fecha:" and "05/03/2026" looks like a record in a table of two columns. It is only left out
+     * if below there is a row of names, and the records after it start with a number or a code instead of a label.
+     */
+    private int skipTitlesInTwoCells(List<DataRow> rows, int first, int usualValues) {
+        for (int i = first; i < rows.size() - 1 && isLabelAndValue(rows.get(i)); i++) {
+            if (isNames(rows.get(i), usualValues) && isRecord(rows.get(i + 1), usualValues)) {
+                List<DataRow> records = rows.subList(i + 1, rows.size()).stream()
+                        .filter(row -> isRecord(row, usualValues)).toList();
+                if (FormatDetector.mostly(records, row -> !startsWithLabel(row))) {
+                    return i + 1;
+                }
+            }
+        }
+        return first;
+    }
+
+    private boolean isRecord(DataRow row, int usualValues) {
+        return countValues(row) >= usualValues && hasData(row) && totalLabel(row).isEmpty();
+    }
+
+    private boolean isNames(DataRow row, int usualValues) {
+        return countValues(row) >= usualValues && !hasData(row) && totalLabel(row).isEmpty();
+    }
+
+    private boolean isLabelAndValue(DataRow row) {
+        return countValues(row) <= 2 && startsWithLabel(row);
+    }
+
+    /** A text with letters and without digits: "A012" is a code. */
+    private boolean startsWithLabel(DataRow row) {
+        String first = row.values().stream().filter(value -> !value.isEmpty()).findFirst().orElse("");
+        return first.chars().anyMatch(Character::isLetter) && first.chars().noneMatch(Character::isDigit);
     }
 
     /** The closest row above the records that only has names, or -1 if there is none. */
@@ -184,7 +219,7 @@ class LayoutDetector {
             return 0;
         }
         for (int i = firstRecord - 1; i >= 0; i--) {
-            if (countValues(rows.get(i)) >= usualValues && !hasData(rows.get(i)) && totalLabel(rows.get(i)).isEmpty()) {
+            if (isNames(rows.get(i), usualValues)) {
                 return i;
             }
         }

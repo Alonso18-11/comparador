@@ -35,11 +35,19 @@ class DraftText {
             lines.add("# Claves repetidas: " + left + " en la izquierda y " + right + " en la derecha.");
             lines.add("# Revisa si es un error de los datos o si a la clave le falta una columna.");
         }
+        if (proposal.lostZeros() > 0) {
+            lines.add("# Ceros iniciales perdidos: " + proposal.lostZeros() + (proposal.lostZeros() == 1
+                    ? " registro." : " registros.") + " No van a cuadrar hasta que se corrija el archivo.");
+        }
         lines.add("key:");
         lines.add("  left: " + list(proposal.key().stream()
                 .map(pair -> proposal.left().columns().get(pair.left())).toList()));
         lines.add("  right: " + list(proposal.key().stream()
                 .map(pair -> proposal.right().columns().get(pair.right())).toList()));
+        if (proposal.keyTypes().contains(ColumnRule.Type.DATE)) {
+            lines.add("  types: " + list(proposal.keyTypes().stream()
+                    .map(type -> type.name().toLowerCase(Locale.ROOT)).toList()));
+        }
     }
 
     private void addMatches(List<String> lines, Proposal proposal) {
@@ -102,8 +110,12 @@ class DraftText {
         if (proposal.formats().thousandsSeparator()) {
             lines.add("  thousandsSeparator: \",\"");
         }
-        if (proposal.formats().ambiguousDates()) {
-            lines.add("  # Sus fechas también se podrían leer como mes/día. Revisa cuál es el orden correcto.");
+        if (proposal.formats().dateOrder() != FormatDetector.DateOrder.CLEAR) {
+            boolean dayFirst = proposal.formats().dateFormat().orElseThrow().startsWith("d");
+            lines.add("  # Sus fechas también se podrían leer como " + (dayFirst ? "mes/día" : "día/mes") + ". "
+                    + (proposal.formats().ambiguousDates()
+                            ? "Revisa cuál es el orden correcto."
+                            : "Se eligió el orden que más coincide con el otro lado."));
         }
         proposal.formats().dateFormat().ifPresent(format -> lines.add("  dateFormat: " + quote(format)));
         if (!layout.doubtfulRows().isEmpty()) {

@@ -1,7 +1,6 @@
 package com.comparador.draft;
 
 import com.comparador.compare.ColumnRule;
-import com.comparador.data.DataRow;
 import com.comparador.draft.Proposal.Match;
 import com.comparador.draft.Proposal.Pair;
 import java.util.ArrayList;
@@ -28,10 +27,12 @@ class ColumnMatcher {
     private final Set<Integer> usedLeft = new HashSet<>();
     private final Set<Integer> usedRight = new HashSet<>();
     private final List<Match> matches = new ArrayList<>();
+    private int lostZeros;
 
     ColumnMatcher(FileLayout left, FileLayout right) {
-        this.left = new SideData(left);
-        this.right = new SideData(right);
+        DateOrderResolver.Sides sides = new DateOrderResolver().resolve(new SideData(left), new SideData(right));
+        this.left = sides.left();
+        this.right = sides.right();
     }
 
     Proposal propose() {
@@ -50,7 +51,7 @@ class ColumnMatcher {
         return new Proposal(
                 side(left, key.map(KeyFinder.Key::repeatedLeft).orElse(0), numberingLeft, usedLeft),
                 side(right, key.map(KeyFinder.Key::repeatedRight).orElse(0), numberingRight, usedRight),
-                keyColumns, matches);
+                keyColumns, keyColumns.stream().map(this::typeOfKey).toList(), lostZeros, matches);
     }
 
     private void use(Pair pair) {
@@ -100,9 +101,14 @@ class ColumnMatcher {
 
     /** Uses the records whose key is only once in each side. */
     private void matchByValues(List<Pair> key) {
-        Map<List<String>, DataRow> leftRows = uniqueRows(left, key.stream().map(Pair::left).toList());
-        Map<List<String>, DataRow> rightRows = uniqueRows(right, key.stream().map(Pair::right).toList());
+        Map<List<String>, Integer> leftRows = left.uniqueRecords(key.stream().map(Pair::left).toList());
+        Map<List<String>, Integer> rightRows = right.uniqueRecords(key.stream().map(Pair::right).toList());
         List<List<String>> common = leftRows.keySet().stream().filter(rightRows::containsKey).toList();
+        // The dates of the key can be written in another way, but any other column must have the same text.
+        List<Pair> texts = key.stream().filter(pair -> typeOfKey(pair) == ColumnRule.Type.TEXT).toList();
+        lostZeros = (int) common.stream().filter(values -> texts.stream().anyMatch(pair ->
+                !left.value(leftRows.get(values), pair.left())
+                        .equals(right.value(rightRows.get(values), pair.right())))).count();
         int step = Math.max(1, (int) Math.ceil(common.size() / (double) MAX_RECORDS));
         List<List<String>> chosen = IntStream.range(0, common.size())
                 .filter(i -> i % step == 0).mapToObj(common::get).toList();
@@ -125,21 +131,8 @@ class ColumnMatcher {
         }
     }
 
-    private Map<List<String>, DataRow> uniqueRows(SideData side, List<Integer> columns) {
-        Map<List<String>, DataRow> rows = new HashMap<>();
-        Set<List<String>> repeated = new HashSet<>();
-        for (DataRow row : side.layout.records()) {
-            List<String> key = columns.stream().map(column -> side.value(row, column)).toList();
-            if (rows.put(key, row) != null) {
-                repeated.add(key);
-            }
-        }
-        rows.keySet().removeAll(repeated);
-        return rows;
-    }
-
     private Map<Integer, List<String>> values(
-            SideData side, Set<Integer> used, List<List<String>> keys, Map<List<String>, DataRow> rows) {
+            SideData side, Set<Integer> used, List<List<String>> keys, Map<List<String>, Integer> rows) {
         Map<Integer, List<String>> values = new HashMap<>();
         for (int column : free(side, used)) {
             values.put(column, keys.stream().map(key -> side.comparable(rows.get(key), column)).toList());
@@ -163,6 +156,11 @@ class ColumnMatcher {
     private void add(Pair pair, boolean byValues) {
         use(pair);
         matches.add(new Match(pair, typeOf(pair), byValues));
+    }
+
+    /** An amount is never part of a key. */
+    private ColumnRule.Type typeOfKey(Pair pair) {
+        return left.isDate(pair.left()) && right.isDate(pair.right()) ? ColumnRule.Type.DATE : ColumnRule.Type.TEXT;
     }
 
     /** Text is the strictest type, so it is the one used in case of doubt. */

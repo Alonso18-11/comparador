@@ -4,6 +4,7 @@ import com.comparador.compare.Amounts;
 import com.comparador.compare.Dates;
 import com.comparador.data.ValueFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,11 +24,32 @@ class FormatDetector {
     private static final Pattern JOINED_DATE = Pattern.compile("(19|20)\\d{6}");
     private static final Pattern LEADING_ZERO = Pattern.compile("[+-]?0\\d.*");
 
+    enum DateOrder {
+        /** Only one order can read the dates, or there are none. */
+        CLEAR,
+        /** The same dates can be read as day/month or as month/day. */
+        DOUBTFUL,
+        /** Both orders can read them, and the other side told which one is right. */
+        DECIDED
+    }
+
     /**
      * @param dateFormat empty if no date needs a format
-     * @param ambiguousDates true if the same dates can be read as day/month or as month/day
+     * @param dateOrder how sure the order of day and month is
      */
-    record Formats(boolean thousandsSeparator, Optional<String> dateFormat, boolean ambiguousDates) {
+    record Formats(boolean thousandsSeparator, Optional<String> dateFormat, DateOrder dateOrder) {
+
+        boolean ambiguousDates() {
+            return dateOrder == DateOrder.DOUBTFUL;
+        }
+
+        Formats withSwappedDates() {
+            return new Formats(thousandsSeparator, dateFormat.map(FormatDetector::swap), dateOrder);
+        }
+
+        Formats decided() {
+            return ambiguousDates() ? new Formats(thousandsSeparator, dateFormat, DateOrder.DECIDED) : this;
+        }
 
         ValueFormat toValueFormat() {
             return new ValueFormat(thousandsSeparator, dateFormat.orElse(ValueFormat.DEFAULT_DATE_FORMAT));
@@ -47,13 +69,16 @@ class FormatDetector {
                 best = Optional.of(entry.getKey());
             }
         }
-        return new Formats(thousands, best, best.isPresent() && isAmbiguous(best.get(), readings));
+        return new Formats(thousands, best, best.isPresent() && isAmbiguous(best.get(), readings) ? DateOrder.DOUBTFUL : DateOrder.CLEAR);
     }
 
     /** True if changing the order of day and month reads the same number of dates. */
     private boolean isAmbiguous(String format, Map<String, Integer> readings) {
-        String swapped = format.replace('d', '?').replace('M', 'd').replace('?', 'M');
-        return format.startsWith("d") && readings.get(format).equals(readings.get(swapped));
+        return format.startsWith("d") && readings.get(format).equals(readings.get(swap(format)));
+    }
+
+    private static String swap(String format) {
+        return format.replace('d', '?').replace('M', 'd').replace('?', 'M');
     }
 
     /** Number of dates that each format reads, only in the columns where it reads almost everything. */
@@ -70,8 +95,11 @@ class FormatDetector {
         for (String format : DATE_FORMATS) {
             Dates reader = new Dates(format);
             for (List<String> values : dates) {
-                if (mostly(values, value -> reader.parse(value).isPresent())) {
-                    int count = (int) values.stream().filter(value -> reader.parse(value).isPresent()).count();
+                Map<String, Boolean> read = new HashMap<>();
+                Predicate<String> isRead = value ->
+                        read.computeIfAbsent(value, text -> reader.parse(text).isPresent());
+                if (mostly(values, isRead)) {
+                    int count = (int) values.stream().filter(isRead).count();
                     readings.merge(format, count, Integer::sum);
                 }
             }
@@ -93,10 +121,10 @@ class FormatDetector {
     }
 
     /** True for at least 95 % of the values. Stops as soon as there are too many exceptions. */
-    static boolean mostly(List<String> values, Predicate<String> condition) {
+    static <T> boolean mostly(List<T> values, Predicate<T> condition) {
         int exceptions = 0;
         int allowed = values.size() * 5 / 100;
-        for (String value : values) {
+        for (T value : values) {
             if (!condition.test(value) && ++exceptions > allowed) {
                 return false;
             }
