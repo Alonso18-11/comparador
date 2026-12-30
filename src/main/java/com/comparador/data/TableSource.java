@@ -1,6 +1,6 @@
 package com.comparador.data;
 
-/** Anything that can be read as a table and compared: today a CSV file. */
+/** Anything that can be read as a table and compared: a CSV file or the result of a query. */
 public interface TableSource {
 
     DataTable read();
