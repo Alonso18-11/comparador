@@ -87,6 +87,25 @@ class ConfigSection {
         return List.copyOf(texts);
     }
 
+    /** Empty list if the option is missing. */
+    List<List<String>> textGroups(String option) {
+        List<List<String>> groups = new ArrayList<>();
+        for (Object item : list(option)) {
+            if (!(item instanceof List<?> values)) {
+                throw error(option, "debe ser una lista de grupos, por ejemplo [[\"VIGENTE\", \"VIG\"]].");
+            }
+            List<String> group = new ArrayList<>();
+            for (Object value : values) {
+                if (!(value instanceof String text) || text.isBlank()) {
+                    throw error(option, "contiene un texto vacío o inválido.");
+                }
+                group.add(text.strip());
+            }
+            groups.add(group);
+        }
+        return groups;
+    }
+
     ConfigSection requiredSection(String option, Set<String> allowedOptions) {
         return requiredSection(option).allowOnly(allowedOptions);
     }

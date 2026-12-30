@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -72,7 +73,7 @@ public class ConfigReader {
                 readSource(root, "right"),
                 leftKey,
                 rightKey,
-                root.sections("compare", Set.of("left", "right", "type", "tolerance")).stream()
+                root.sections("compare", Set.of("left", "right", "type", "tolerance", "equivalents")).stream()
                         .map(this::readRule)
                         .toList(),
                 readTotals(root),
@@ -239,13 +240,15 @@ public class ConfigReader {
         Optional<String> tolerance = rule.text("tolerance");
         switch (rule.requiredText("type")) {
             case "amount":
+                rejectEquivalents(rule);
                 return ColumnRule.amount(left, right,
                         tolerance.map(text -> readTolerance(rule, text)).orElse(ColumnRule.DEFAULT_TOLERANCE));
             case "text":
                 rejectTolerance(rule, tolerance);
-                return ColumnRule.text(left, right);
+                return ColumnRule.text(left, right, readEquivalents(rule));
             case "date":
                 rejectTolerance(rule, tolerance);
+                rejectEquivalents(rule);
                 return ColumnRule.date(left, right);
             default:
                 throw rule.error("type", "debe ser amount o text, o date para comparar fechas.");
@@ -256,6 +259,29 @@ public class ConfigReader {
         if (tolerance.isPresent()) {
             throw rule.error("tolerance", "solo se puede usar con type: amount.");
         }
+    }
+
+    private void rejectEquivalents(ConfigSection rule) {
+        if (rule.has("equivalents")) {
+            throw rule.error("equivalents", "solo se puede usar con type: text.");
+        }
+    }
+
+    private List<List<String>> readEquivalents(ConfigSection rule) {
+        List<List<String>> groups = rule.textGroups("equivalents");
+        Set<String> seen = new HashSet<>();
+        for (List<String> group : groups) {
+            if (group.size() < 2) {
+                throw rule.error("equivalents", "tiene un grupo con menos de dos valores.");
+            }
+            for (String value : group) {
+                // In two groups, it would not be clear whether all their values are the same.
+                if (!seen.add(value)) {
+                    throw rule.error("equivalents", "tiene un valor repetido: " + value + ".");
+                }
+            }
+        }
+        return groups;
     }
 
     private BigDecimal readTolerance(ConfigSection rule, String text) {

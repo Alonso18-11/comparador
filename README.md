@@ -270,6 +270,22 @@ left:
 
 `thousandsSeparator` y `dateFormat` también se pueden usar aquí y en una query.
 
+### Valores equivalentes
+
+Si cada lado escribe el mismo dato de otra forma, agrupa los valores que significan lo mismo:
+
+```yaml
+compare:
+  - left: "ESTADO"
+    right: "EST"
+    type: text
+    equivalents:         # solo para type: text
+      - ["VIGENTE", "VIG"]
+      - ["CANCELADO", "CAN", "C"]
+```
+
+El resumen cuenta cuántos se aceptaron así, en "Valores equivalentes". El texto debe ser exacto: `Vig` no es `VIG`.
+
 ### Fechas
 
 Con `type: date`, `05/03/2026` y `2026-03-05` son iguales, y la hora se ignora. `dateFormat` indica cómo escribe las fechas cada lado:

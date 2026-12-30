@@ -11,6 +11,7 @@ import java.util.List;
  * @param onlyInRight keys missing from the left file
  * @param inBoth keys that appear exactly once in each file
  * @param differences values that do not match, for keys in both files
+ * @param equivalents values written in a different way that were accepted as equal, for keys in both files
  * @param invalidAmountsLeft values of the left file that should be amounts and are not
  * @param invalidAmountsRight values of the right file that should be amounts and are not
  * @param invalidDatesLeft values of the left file that should be dates and are not
@@ -24,6 +25,7 @@ public record ComparisonResult(
         List<RecordKey> onlyInRight,
         List<RecordKey> inBoth,
         List<ValueDifference> differences,
+        int equivalents,
         List<InvalidValue> invalidAmountsLeft,
         List<InvalidValue> invalidAmountsRight,
         List<InvalidValue> invalidDatesLeft,

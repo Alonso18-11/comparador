@@ -222,6 +222,38 @@ class ConfigReaderTest {
     }
 
     @Test
+    void readsEquivalents() throws IOException {
+        ColumnRule rule = reader.read(write(MINIMAL + """
+                compare:
+                  - left: ESTADO
+                    right: EST
+                    type: text
+                    equivalents:
+                      - [VIGENTE, " VIG "]
+                      - [CANCELADO, 01, C]
+                """)).rules().get(0);
+
+        assertEquals(List.of(List.of("VIGENTE", "VIG"), List.of("CANCELADO", "01", "C")), rule.equivalents());
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+        "text   | [[A, B], [C, A]] | tiene un valor repetido: A",
+        "text   | [[A, A]]         | tiene un valor repetido: A",
+        "text   | [[A, B], [C]]    | tiene un grupo con menos de dos valores",
+        "text   | [A, B]           | debe ser una lista de grupos",
+        "text   | [[A, '']]        | contiene un texto vacío",
+        "amount | [[A, B]]         | solo se puede usar con type: text",
+        "date   | [[A, B]]         | solo se puede usar con type: text"})
+    @DisplayName("SPEC 93: invalid equivalents are an error")
+    void rejectsInvalidEquivalents(String type, String groups, String problem) throws IOException {
+        String message = errorFor(write(MINIMAL + "compare:\n  - {left: E, right: E, type: " + type
+                + ", equivalents: " + groups + "}\n"));
+
+        assertTrue(message.contains("'compare[1].equivalents' " + problem), message);
+    }
+
+    @Test
     void readsSeveralTotals() throws IOException {
         assertEquals(List.of(new TotalColumns("CAPITAL", "CAP"), new TotalColumns("INTERES", "INTERES")),
                 reader.read(write(MINIMAL + """

@@ -57,6 +57,9 @@ public class SummaryReport {
         text.append(System.lineSeparator());
 
         text.append(String.format(countFormat, "Claves comparadas", result.inBoth().size()));
+        if (config.rules().stream().anyMatch(rule -> !rule.equivalents().isEmpty())) {
+            text.append(String.format(countFormat, "Valores equivalentes", result.equivalents()));
+        }
         text.append(String.format(countFormat + "%n", "Diferencias", result.differences().size()));
 
         if (result.onlyTotalsDiffer()) {

@@ -263,6 +263,44 @@ class MainTest {
     }
 
     @Test
+    @DisplayName("SPEC 91: equivalent values are equal and counted; without the option they are a difference")
+    void acceptsEquivalentValues() throws IOException {
+        String left = "DNI,ESTADO\n1,VIGENTE\n2,CANCELADO\n3,VIG\n4,OTRO\n";
+        String right = "DNI,ESTADO\n1,VIG\n2,C\n3,VIG\n4,OTRO\n";
+
+        assertEquals(0, compareStatus(left, right, "    equivalents: [[VIGENTE, VIG], [CANCELADO, CAN, C]]\n"),
+                text(err));
+        assertTrue(summary().matches("(?s).*Valores equivalentes +2\\R.*Resultado: CUADRA\\R"), summary());
+
+        clearReports();
+        assertEquals(1, compareStatus(left, right, ""));
+        assertFalse(summary().contains("Valores equivalentes"), summary());
+        assertEquals(List.of("Diferencia,1,,ESTADO,VIGENTE,VIG", "Diferencia,2,,ESTADO,CANCELADO,C"),
+                detail().subList(1, detail().size()));
+    }
+
+    @Test
+    @DisplayName("SPEC 92: values of another group, out of the groups or in lower case are still a difference")
+    void otherValuesAreStillDifferent() throws IOException {
+        int exitCode = compareStatus("DNI,ESTADO\n1,VIGENTE\n2,VIGENTE\n3,Vig\n4,\n",
+                "DNI,ESTADO\n1,C\n2,OTRO\n3,VIG\n4,VIG\n",
+                "    equivalents: [[VIGENTE, VIG], [CANCELADO, C]]\n");
+
+        assertEquals(1, exitCode);
+        assertEquals(List.of("Diferencia,1,,ESTADO,VIGENTE,C", "Diferencia,2,,ESTADO,VIGENTE,OTRO",
+                "Diferencia,3,,ESTADO,Vig,VIG", "Diferencia,4,,ESTADO,,VIG"), detail().subList(1, detail().size()));
+        assertTrue(summary().matches("(?s).*Valores equivalentes +0\\R.*"), summary());
+    }
+
+    private int compareStatus(String left, String right, String equivalents) throws IOException {
+        write("left.csv", left);
+        write("right.csv", right);
+        return run(write("config.yml", config().replaceAll("(?s)compare:.*?report:",
+                "compare:\n  - left: ESTADO\n    right: ESTADO\n    type: text\n" + equivalents + "report:"))
+                .toString());
+    }
+
+    @Test
     void explainsWhenTotalColumnIsNotCompared() throws IOException {
         String config = config().replaceAll("(?s)compare:.*?totals:", "totals:");
         write("left.csv", BASE);

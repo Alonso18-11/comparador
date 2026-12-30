@@ -33,6 +33,7 @@ public class RecordComparator {
                 missingFrom(left, right),
                 inBoth,
                 findDifferences(left, right, inBoth, rules),
+                countEquivalents(left, right, inBoth, rules),
                 findInvalidAmounts(left, rules, ColumnRule::left, totalColumns.stream().map(TotalColumns::left)),
                 findInvalidAmounts(right, rules, ColumnRule::right, totalColumns.stream().map(TotalColumns::right)),
                 findInvalidDates(left, rules, ColumnRule::left),
@@ -65,9 +66,24 @@ public class RecordComparator {
         return List.copyOf(differences);
     }
 
+    private int countEquivalents(KeyIndex left, KeyIndex right, List<RecordKey> keys, List<ColumnRule> rules) {
+        int count = 0;
+        for (ColumnRule rule : rules) {
+            int leftPosition = left.table().columnIndex(rule.left());
+            int rightPosition = right.table().columnIndex(rule.right());
+            for (RecordKey key : keys) {
+                String leftValue = left.uniqueRows().get(key).values().get(leftPosition);
+                String rightValue = right.uniqueRows().get(key).values().get(rightPosition);
+                count += rule.areEquivalent(leftValue, rightValue) ? 1 : 0;
+            }
+        }
+        return count;
+    }
+
     private BiPredicate<String, String> differenceCheck(ColumnRule rule, ValueFormat left, ValueFormat right) {
         return switch (rule.type()) {
-            case TEXT -> (leftValue, rightValue) -> !leftValue.equals(rightValue);
+            case TEXT -> (leftValue, rightValue) ->
+                    !leftValue.equals(rightValue) && !rule.areEquivalent(leftValue, rightValue);
             case AMOUNT -> differenceCheck(amountParser(left), amountParser(right),
                     (one, other) -> Amounts.areEqual(one, other, rule.tolerance()));
             case DATE -> differenceCheck(dateParser(left), dateParser(right), LocalDate::equals);
