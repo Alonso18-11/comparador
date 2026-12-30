@@ -19,6 +19,7 @@ public class SummaryReport {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
     private static final int LABEL_WIDTH = 20;
+    private static final String LOST_ZEROS = "Ceros iniciales perdidos";
 
     public String create(ComparisonConfig config, ComparisonResult result, LocalDateTime date) {
         Totals totals = result.totals();
@@ -28,6 +29,9 @@ public class SummaryReport {
                 .reduce(LABEL_WIDTH, Math::max);
         Map<String, String[]> sheets = recordsBySheet(result);
         width = sheets.keySet().stream().mapToInt(String::length).reduce(width, Math::max);
+        if (!result.lostZeros().isEmpty()) {
+            width = Math.max(width, LOST_ZEROS.length());
+        }
         String sidesFormat = "%-" + width + "s %18s %18s%n";
         String countFormat = "%-" + width + "s %18s%n";
         StringBuilder text = new StringBuilder();
@@ -64,6 +68,9 @@ public class SummaryReport {
         text.append(System.lineSeparator());
 
         text.append(String.format(countFormat, "Claves comparadas", result.inBoth().size()));
+        if (!result.lostZeros().isEmpty()) {
+            text.append(String.format(countFormat, LOST_ZEROS, result.lostZeros().size()));
+        }
         if (config.rules().stream().anyMatch(rule -> !rule.equivalents().isEmpty())) {
             text.append(String.format(countFormat, "Valores equivalentes", result.equivalents()));
         }

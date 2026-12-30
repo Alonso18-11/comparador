@@ -7,14 +7,17 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** Compares the records of two files. */
 public class RecordComparator {
 
     private final TotalsCalculator totalsCalculator = new TotalsCalculator();
+    private final LostZeroFinder lostZeroFinder = new LostZeroFinder();
 
     /** Compares without adding up any column. */
     public ComparisonResult compare(KeyIndex left, KeyIndex right, List<ColumnRule> rules) {
@@ -26,14 +29,21 @@ public class RecordComparator {
         List<RecordKey> inBoth = left.uniqueRows().keySet().stream()
                 .filter(right.uniqueRows()::containsKey)
                 .toList();
+        List<RecordKey> onlyInLeft = missingFrom(right, left);
+        List<RecordKey> onlyInRight = missingFrom(left, right);
+        List<KeyPair> lostZeros = lostZeroFinder.find(left, right, onlyInLeft, onlyInRight);
+        // Their other columns are compared too: otherwise the lost zero would hide a wrong amount.
+        List<KeyPair> compared =
+                Stream.concat(inBoth.stream().map(key -> new KeyPair(key, key)), lostZeros.stream()).toList();
         return new ComparisonResult(
                 left,
                 right,
-                missingFrom(right, left),
-                missingFrom(left, right),
+                without(onlyInLeft, lostZeros.stream().map(KeyPair::left)),
+                without(onlyInRight, lostZeros.stream().map(KeyPair::right)),
+                lostZeros,
                 inBoth,
-                findDifferences(left, right, inBoth, rules),
-                countEquivalents(left, right, inBoth, rules),
+                findDifferences(left, right, compared, rules),
+                countEquivalents(left, right, compared, rules),
                 findInvalidAmounts(left, rules, ColumnRule::left, totalColumns.stream().map(TotalColumns::left)),
                 findInvalidAmounts(right, rules, ColumnRule::right, totalColumns.stream().map(TotalColumns::right)),
                 findInvalidDates(left, rules, ColumnRule::left),
@@ -48,32 +58,37 @@ public class RecordComparator {
                 .toList();
     }
 
+    private List<RecordKey> without(List<RecordKey> keys, Stream<RecordKey> excluded) {
+        Set<RecordKey> found = excluded.collect(Collectors.toSet());
+        return keys.stream().filter(key -> !found.contains(key)).toList();
+    }
+
     private List<ValueDifference> findDifferences(
-            KeyIndex left, KeyIndex right, List<RecordKey> keys, List<ColumnRule> rules) {
+            KeyIndex left, KeyIndex right, List<KeyPair> keys, List<ColumnRule> rules) {
         List<ValueDifference> differences = new ArrayList<>();
         for (ColumnRule rule : rules) {
             int leftPosition = left.table().columnIndex(rule.left());
             int rightPosition = right.table().columnIndex(rule.right());
             BiPredicate<String, String> differ = differenceCheck(rule, left.table().format(), right.table().format());
-            for (RecordKey key : keys) {
-                String leftValue = left.uniqueRows().get(key).values().get(leftPosition);
-                String rightValue = right.uniqueRows().get(key).values().get(rightPosition);
+            for (KeyPair key : keys) {
+                String leftValue = left.uniqueRows().get(key.left()).values().get(leftPosition);
+                String rightValue = right.uniqueRows().get(key.right()).values().get(rightPosition);
                 if (differ.test(leftValue, rightValue)) {
-                    differences.add(new ValueDifference(key, rule, leftValue, rightValue));
+                    differences.add(new ValueDifference(key.left(), rule, leftValue, rightValue));
                 }
             }
         }
         return List.copyOf(differences);
     }
 
-    private int countEquivalents(KeyIndex left, KeyIndex right, List<RecordKey> keys, List<ColumnRule> rules) {
+    private int countEquivalents(KeyIndex left, KeyIndex right, List<KeyPair> keys, List<ColumnRule> rules) {
         int count = 0;
         for (ColumnRule rule : rules) {
             int leftPosition = left.table().columnIndex(rule.left());
             int rightPosition = right.table().columnIndex(rule.right());
-            for (RecordKey key : keys) {
-                String leftValue = left.uniqueRows().get(key).values().get(leftPosition);
-                String rightValue = right.uniqueRows().get(key).values().get(rightPosition);
+            for (KeyPair key : keys) {
+                String leftValue = left.uniqueRows().get(key.left()).values().get(leftPosition);
+                String rightValue = right.uniqueRows().get(key.right()).values().get(rightPosition);
                 count += rule.areEquivalent(leftValue, rightValue) ? 1 : 0;
             }
         }

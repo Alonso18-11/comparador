@@ -364,7 +364,7 @@ $env:COMPARADOR_DB_PASSWORD = [Net.NetworkCredential]::new('', (Read-Host 'Contr
 
 - El archivo SQL debe tener una sola sentencia, que empiece con `SELECT` o `WITH`. Las demás se rechazan sin ejecutarse.
 - Los cambios nunca se confirman (`rollback`). Aun así, usa un usuario sin permisos de escritura.
-- Los identificadores deben venir como texto. Si la base guarda el DNI como número, perdió los ceros iniciales y saldrá como diferencia.
+- Los identificadores deben venir como texto. Si la base guarda el DNI como número, perdió los ceros iniciales y no cuadrará.
 - `NULL` equivale a vacío.
 - Los nombres de columna son los que devuelve la base, casi siempre en mayúsculas.
 
@@ -381,6 +381,17 @@ La consola muestra un resumen sin identificadores. En la carpeta de reportes se 
 - `<name>_<AAAAMMDD_HHMMSS>.xlsx`, solo con `excel: true`: el resumen y **todos** los registros, también los que coinciden, con su estado y los valores de los dos lados. Solo incluye las columnas de `key` y `compare`. Tiene más datos que el `.csv`, así que revisa con quién lo compartes.
 
 Nunca se sobrescribe un reporte anterior.
+
+### Ceros iniciales perdidos
+
+Un DNI `06051236` que pasó por Excel puede llegar como `6051236`. Siguen siendo distintos y el resultado es `NO CUADRA`, pero se reportan como un solo problema y sus demás columnas también se comparan:
+
+```
+Cero inicial perdido,06051236,,,06051236,6051236
+Diferencia,06051236,,MONTO,10.00,19.00
+```
+
+Si hay más de un candidato, no se empareja ninguno y salen como "Solo en izquierda" y "Solo en derecha".
 
 | Código de salida | Significado |
 |---|---|

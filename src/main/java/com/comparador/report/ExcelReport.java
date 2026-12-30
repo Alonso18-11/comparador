@@ -117,7 +117,11 @@ class ExcelReport {
 
     private void writeRecord(Row row, RecordLine line, ComparisonResult result, CellStyle problemStyle) {
         addText(row, text(line.status()));
-        line.key().values().forEach(value -> addText(row, value));
+        List<String> key = line.key().values();
+        List<String> rightKey = line.rightKey().orElse(line.key()).values();
+        for (int i = 0; i < key.size(); i++) {
+            addText(row, key.get(i).equals(rightKey.get(i)) ? key.get(i) : key.get(i) + " / " + rightKey.get(i));
+        }
         addRowNumber(row, line.leftRow(), result.left().table());
         addRowNumber(row, line.rightRow(), result.right().table());
         for (RecordLine.Pair pair : line.values()) {
@@ -165,6 +169,7 @@ class ExcelReport {
             case DUPLICATE_KEY -> "Clave duplicada";
             case EMPTY_KEY -> "Clave vacía";
             case INVALID_VALUE -> "Valor inválido";
+            case LOST_ZERO -> "Cero inicial perdido";
         };
     }
 }

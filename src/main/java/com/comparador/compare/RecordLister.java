@@ -22,6 +22,7 @@ public class RecordLister {
     private final KeyIndex right;
     private final List<ColumnRule> rules;
     private final Map<RecordKey, Set<ColumnRule>> differences = new HashMap<>();
+    private final Map<RecordKey, RecordKey> lostZeros = new HashMap<>();
     private final Set<Cell> invalidLeft;
     private final Set<Cell> invalidRight;
     private final Set<Long> invalidRowsLeft = new HashSet<>();
@@ -31,6 +32,7 @@ public class RecordLister {
         this.left = result.left();
         this.right = result.right();
         this.rules = rules;
+        result.lostZeros().forEach(pair -> lostZeros.put(pair.left(), pair.right()));
         for (ValueDifference difference : result.differences()) {
             differences.computeIfAbsent(difference.key(), key -> new HashSet<>()).add(difference.rule());
         }
@@ -46,10 +48,13 @@ public class RecordLister {
             RecordLine line = leftLine(row);
             (line.status() == RecordStatus.EQUAL ? equal : problems).add(line);
         }
+        Set<RecordKey> pairedWithoutZeros = new HashSet<>(lostZeros.values());
         for (DataRow row : right.table().rows()) {
-            // If the key is unique in both sides, the record was already listed with its left row.
+            // If the key is unique in both sides or was paired, the record was already listed with its left row.
             RecordKey key = right.keyOf(row);
-            if (!left.uniqueRows().containsKey(key) || !right.uniqueRows().containsKey(key)) {
+            boolean listed = left.uniqueRows().containsKey(key) && right.uniqueRows().containsKey(key)
+                    || pairedWithoutZeros.contains(key);
+            if (!listed) {
                 problems.add(line(statusAlone(key, right, left, RecordStatus.ONLY_IN_RIGHT), key, null, row));
             }
         }
@@ -59,7 +64,7 @@ public class RecordLister {
 
     private RecordLine leftLine(DataRow row) {
         RecordKey key = left.keyOf(row);
-        DataRow match = left.uniqueRows().containsKey(key) ? right.uniqueRows().get(key) : null;
+        DataRow match = left.uniqueRows().containsKey(key) ? right.uniqueRows().get(lostZeros.getOrDefault(key, key)) : null;
         return match == null
                 ? line(statusAlone(key, left, right, RecordStatus.ONLY_IN_LEFT), key, row, null)
                 : line(statusOfPair(key, row, match), key, row, match);
@@ -79,6 +84,9 @@ public class RecordLister {
         if (invalidRowsLeft.contains(leftRow.number()) || invalidRowsRight.contains(rightRow.number())) {
             return RecordStatus.INVALID_VALUE;
         }
+        if (lostZeros.containsKey(key)) {
+            return RecordStatus.LOST_ZERO;
+        }
         return differences.containsKey(key) ? RecordStatus.DIFFERENT : RecordStatus.EQUAL;
     }
 
@@ -91,7 +99,7 @@ public class RecordLister {
                     value(left, leftRow, rule.left(), rule, differs, invalidLeft),
                     value(right, rightRow, rule.right(), rule, differs, invalidRight)));
         }
-        return new RecordLine(status, key, number(leftRow), number(rightRow), List.copyOf(values));
+        return new RecordLine(status, key, Optional.ofNullable(lostZeros.get(key)), number(leftRow), number(rightRow), List.copyOf(values));
     }
 
     private RecordLine.Value value(

@@ -4,6 +4,7 @@ import com.comparador.compare.ColumnRule;
 import com.comparador.compare.ComparisonResult;
 import com.comparador.compare.InvalidValue;
 import com.comparador.compare.KeyIndex;
+import com.comparador.compare.KeyPair;
 import com.comparador.compare.RecordKey;
 import com.comparador.compare.ValueDifference;
 import java.util.ArrayList;
@@ -20,6 +21,9 @@ class DetailReport {
         List<List<String>> lines = new ArrayList<>();
         addMissing(lines, "Solo en izquierda", result.onlyInLeft(), result.left());
         addMissing(lines, "Solo en derecha", result.onlyInRight(), result.right());
+        for (KeyPair pair : result.lostZeros()) {
+            lines.add(List.of("Cero inicial perdido", text(pair.left()), "", "", text(pair.left()), text(pair.right())));
+        }
         for (ValueDifference difference : result.differences()) {
             lines.add(List.of("Diferencia", text(difference.key()), "", columnName(difference.rule()),
                     difference.leftValue(), difference.rightValue()));

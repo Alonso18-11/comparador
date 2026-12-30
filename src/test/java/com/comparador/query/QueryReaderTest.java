@@ -9,6 +9,7 @@ import com.comparador.ComparatorException;
 import com.comparador.FileComparison;
 import com.comparador.compare.ColumnRule;
 import com.comparador.compare.ComparisonResult;
+import com.comparador.compare.KeyPair;
 import com.comparador.compare.RecordKey;
 import com.comparador.config.ComparisonConfig;
 import com.comparador.csv.CsvSource;
@@ -95,8 +96,9 @@ class QueryReaderTest {
         ComparisonResult result = compare("DNI,MONTO\n04172893,493.25\n",
                 "SELECT DNI_NUMERO AS DNI, MONTO FROM CUOTAS", amount("MONTO"));
 
-        assertEquals(List.of(new RecordKey(List.of("04172893"))), result.onlyInLeft());
-        assertEquals(List.of(new RecordKey(List.of("4172893"))), result.onlyInRight());
+        assertFalse(result.matches());
+        assertEquals(List.of(new KeyPair(new RecordKey(List.of("04172893")), new RecordKey(List.of("4172893")))),
+                result.lostZeros());
     }
 
     @Test

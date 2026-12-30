@@ -59,8 +59,7 @@ class RecordComparatorTest {
         ComparisonResult result = compareKeys(keys("04172893"), keys("4172893"));
 
         assertFalse(result.matches());
-        assertEquals(List.of(key("04172893")), result.onlyInLeft());
-        assertEquals(List.of(key("4172893")), result.onlyInRight());
+        assertEquals(List.of(new KeyPair(key("04172893"), key("4172893"))), result.lostZeros());
     }
 
     @Test

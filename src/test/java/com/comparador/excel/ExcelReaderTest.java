@@ -2,6 +2,7 @@ package com.comparador.excel;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,6 +11,7 @@ import com.comparador.FileComparison;
 import com.comparador.compare.ColumnRule;
 import com.comparador.compare.ComparisonResult;
 import com.comparador.compare.InvalidValue;
+import com.comparador.compare.KeyPair;
 import com.comparador.compare.RecordKey;
 import com.comparador.config.ComparisonConfig;
 import com.comparador.csv.CsvSource;
@@ -232,8 +234,9 @@ class ExcelReaderTest {
 
         assertTrue(compare("DNI\n04172893\n", "TEXTO").matches());
         ComparisonResult result = compare("DNI\n04172893\n", "NUMERO");
-        assertEquals(List.of(new RecordKey(List.of("04172893"))), result.onlyInLeft());
-        assertEquals(List.of(new RecordKey(List.of("4172893"))), result.onlyInRight());
+        assertFalse(result.matches());
+        assertEquals(List.of(new KeyPair(new RecordKey(List.of("04172893")), new RecordKey(List.of("4172893")))),
+                result.lostZeros());
     }
 
     @Test

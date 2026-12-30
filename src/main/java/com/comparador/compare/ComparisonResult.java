@@ -9,9 +9,10 @@ import java.util.List;
  * @param right records of the right file, including its duplicate and empty keys
  * @param onlyInLeft keys missing from the right file
  * @param onlyInRight keys missing from the left file
+ * @param lostZeros keys that are different only because one side lost the leading zeros; not in the lists above
  * @param inBoth keys that appear exactly once in each file
- * @param differences values that do not match, for keys in both files
- * @param equivalents values written in a different way that were accepted as equal, for keys in both files
+ * @param differences values that do not match, for keys in both files or without their zeros; the key is the left one
+ * @param equivalents values written in a different way that were accepted as equal, for the same keys
  * @param invalidAmountsLeft values of the left file that should be amounts and are not
  * @param invalidAmountsRight values of the right file that should be amounts and are not
  * @param invalidDatesLeft values of the left file that should be dates and are not
@@ -23,6 +24,7 @@ public record ComparisonResult(
         KeyIndex right,
         List<RecordKey> onlyInLeft,
         List<RecordKey> onlyInRight,
+        List<KeyPair> lostZeros,
         List<RecordKey> inBoth,
         List<ValueDifference> differences,
         int equivalents,
@@ -45,6 +47,7 @@ public record ComparisonResult(
     private boolean recordsMatch() {
         return onlyInLeft.isEmpty()
                 && onlyInRight.isEmpty()
+                && lostZeros.isEmpty()
                 && differences.isEmpty()
                 && !hasDataErrors();
     }
