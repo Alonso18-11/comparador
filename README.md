@@ -1,10 +1,11 @@
 # Comparador de datos para QA
 
-Herramienta de línea de comandos que compara archivos CSV, reportes de Excel y resultados de queries, e indica si **CUADRA** o **NO CUADRA**, con el detalle de las diferencias.
+Compara archivos CSV, reportes de Excel y resultados de queries, e indica si **CUADRA** o **NO CUADRA**, con el detalle de las diferencias. Se usa desde una ventana de escritorio o por línea de comandos.
 
 Automatiza una tarea común de QA: confirmar que un archivo nuevo coincide con el original, que un archivo no cambió después de un pase a producción, o que un reporte coincide con la base de datos.
 
 > **Estado:** compara dos fuentes cualesquiera entre CSV, Excel `.xlsx` y query. Las queries se prueban con H2, una base de práctica en memoria.
+> La ventana compara archivos; las queries se ejecutan por línea de comandos.
 > El comportamiento detallado está en [docs/SPEC.md](docs/SPEC.md).
 
 ## Qué detecta
@@ -31,11 +32,35 @@ En Windows (PowerShell), desde la carpeta del proyecto:
 .\mvnw.cmd package
 ```
 
-`test` corre las pruebas. `package` también las corre y además genera `target/comparador.jar`.
+`test` corre las pruebas. `package` también las corre y además genera dos programas:
+
+- `target/comparador.jar`: línea de comandos.
+- `target/comparador-ui.jar`: ventana de escritorio. Incluye las librerías del sistema operativo donde se compila, así que un `.jar` compilado en Windows solo se abre en Windows.
 
 En CMD se puede escribir `mvnw.cmd test`; en Linux o macOS, `./mvnw test`.
 
-## Ejecutar
+## Ventana de escritorio
+
+```
+java -jar target/comparador-ui.jar
+```
+
+![Resultado de comparar los archivos de ejemplo](docs/ui/resultado.png)
+
+Para probarla, elige `examples/collections-report.csv` a la izquierda y `examples/collections.csv` a la derecha.
+
+1. **Elegir archivos.** Busca o arrastra los dos archivos, CSV o `.xlsx`. Si un Excel tiene varias hojas, elige cuáles usar.
+2. **Revisar la propuesta.** Muestra la clave, las columnas y los tipos que detectó, y pregunta lo que no es seguro. Todo se puede corregir. Revisa sobre todo la clave.
+3. **Resultado.** Filtra los problemas por tipo, busca por DNI o RUC y compara cada registro lado a lado.
+
+- `Guardar Excel` guarda el resultado con **todos** los registros, también los que coinciden: revisa con quién lo compartes.
+- `Guardar configuración` guarda un `.yml` que también sirve por línea de comandos. `Abrir configuración…` lo carga, y permite repetir la comparación con otros archivos.
+- Nunca reemplaza un archivo existente, aunque Windows pregunte si quieres hacerlo.
+- Los archivos no salen de la computadora y no se guarda historial.
+
+Se puede usar solo con teclado: Tab para avanzar, flechas en las tablas, Enter para la acción principal, Esc para cancelar una comparación y Ctrl+Tab para cambiar de pestaña.
+
+## Línea de comandos
 
 ```
 java -jar target/comparador.jar mi-config.yml
