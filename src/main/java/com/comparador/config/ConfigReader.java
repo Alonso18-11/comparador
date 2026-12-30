@@ -64,6 +64,7 @@ public class ConfigReader {
             throw root.error("key", "debe tener la misma cantidad de columnas en 'left' y en 'right'.");
         }
 
+        ConfigSection report = root.requiredSection("report", Set.of("path", "excel"));
         return new ComparisonConfig(
                 root.requiredText("name"),
                 readSource(root, "left"),
@@ -74,7 +75,8 @@ public class ConfigReader {
                         .map(this::readRule)
                         .toList(),
                 readTotals(root),
-                readPath(root.requiredSection("report", Set.of("path")), "path"));
+                readPath(report, "path"),
+                readBoolean(report, "excel").orElse(false));
     }
 
     private List<TotalColumns> readTotals(ConfigSection root) {
@@ -142,7 +144,7 @@ public class ConfigReader {
                 defaults.path(),
                 source.text("sheet"),
                 source.text("firstRow").map(text -> readFirstRow(source, text)).orElse(defaults.firstRow()),
-                source.text("header").map(text -> readHeader(source, text)).orElse(defaults.header()),
+                readBoolean(source, "header").orElse(defaults.header()),
                 source.text("totalLabel"),
                 source.textList("skipRows"));
     }
@@ -191,7 +193,7 @@ public class ConfigReader {
                 defaults.path(),
                 source.rawText("delimiter").map(text -> readDelimiter(source, text)).orElse(defaults.delimiter()),
                 source.text("encoding").map(text -> readEncoding(source, text)).orElse(defaults.encoding()),
-                source.text("header").map(text -> readHeader(source, text)).orElse(defaults.header()));
+                readBoolean(source, "header").orElse(defaults.header()));
     }
 
     private Path readPath(ConfigSection section, String option) {
@@ -219,12 +221,12 @@ public class ConfigReader {
         }
     }
 
-    private boolean readHeader(ConfigSection source, String text) {
-        return switch (text) {
+    private Optional<Boolean> readBoolean(ConfigSection section, String option) {
+        return section.text(option).map(text -> switch (text) {
             case "true" -> true;
             case "false" -> false;
-            default -> throw source.error("header", "debe ser true o false.");
-        };
+            default -> throw section.error(option, "debe ser true o false.");
+        });
     }
 
     private ColumnRule readRule(ConfigSection rule) {

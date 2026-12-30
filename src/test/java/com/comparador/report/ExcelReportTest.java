@@ -22,6 +22,7 @@ import java.util.List;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -77,6 +78,37 @@ class ExcelReportTest {
                 List.of("Solo en derecha", "09", "", "8", "", "90", "", "05/03/2026"),
                 List.of("Igual", "01", "2", "4", "10", "10", "05/03/2026", "05/03/2026"),
                 List.of("Igual", "08", "10", "2", "80", "80", "05/03/2026", "2026-03-05")), rows);
+    }
+
+    @Test
+    @DisplayName("SPEC 69: only the cells that differ or are invalid are highlighted")
+    void highlightsOnlyCellsWithProblems() throws IOException {
+        try (XSSFWorkbook workbook = write("""
+                DNI,MONTO,FECHA
+                1,10.00,05/03/2026
+                2,20.00,05/03/2026
+                3,ABC,05/03/2026
+                4,40.00,31/02/2026
+                5,,05/03/2026
+                """, """
+                DNI,IMPORTE,FECHA
+                1,10.00,05/03/2026
+                2,20.50,05/03/2026
+                3,30.00,06/03/2026
+                5,50.00,05/03/2026
+                """, List.of(), AMOUNT, DATE)) {
+            List<String> highlighted = new ArrayList<>();
+            for (Row row : workbook.getSheet("Registros")) {
+                for (Cell cell : row) {
+                    if (cell.getCellStyle().getFillPattern() == FillPatternType.SOLID_FOREGROUND) {
+                        highlighted.add(row.getCell(1) + ":" + cell.getColumnIndex());
+                    }
+                }
+            }
+
+            // Columns: 4 and 5 are the amounts, 6 and 7 the dates. Record 4 is only in the left side.
+            assertEquals(List.of("2:4", "2:5", "3:4", "3:6", "3:7", "4:6", "5:4", "5:5"), highlighted);
+        }
     }
 
     @Test

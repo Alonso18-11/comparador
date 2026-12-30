@@ -199,6 +199,18 @@ class ConfigReaderTest {
     }
 
     @Test
+    void readsExcelReportOption() throws IOException {
+        assertFalse(reader.read(write(MINIMAL)).excelReport());
+        assertFalse(reader.read(write(withExcel("false"))).excelReport());
+        assertTrue(reader.read(write(withExcel("true"))).excelReport());
+        assertTrue(errorFor(write(withExcel("si"))).contains("'report.excel' debe ser true o false"));
+    }
+
+    private static String withExcel(String value) {
+        return MINIMAL.replaceFirst("(?m)^( +)path: (.*)\\R?\\z", "$1path: $2\n$1excel: " + value + "\n");
+    }
+
+    @Test
     void readsSeveralTotals() throws IOException {
         assertEquals(List.of(new TotalColumns("CAPITAL", "CAP"), new TotalColumns("INTERES", "INTERES")),
                 reader.read(write(MINIMAL + """

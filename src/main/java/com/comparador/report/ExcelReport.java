@@ -17,8 +17,12 @@ import java.util.ArrayList;
 import java.util.List;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
@@ -39,7 +43,7 @@ class ExcelReport {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook();
                 OutputStream out = Files.newOutputStream(file, StandardOpenOption.CREATE_NEW)) {
             writeSummary(workbook.createSheet("Resumen"), summary);
-            writeRecords(workbook.createSheet("Registros"), config, lines);
+            writeRecords(workbook.createSheet("Registros"), config, lines, problemStyle(workbook));
             workbook.write(out);
         }
     }
@@ -50,6 +54,14 @@ class ExcelReport {
             throw new ComparatorException("El resultado tiene " + records + " registros y una hoja de Excel admite "
                     + limit + ". Quita 'excel: true' y usa el detalle en CSV.");
         }
+    }
+
+    /** Excel limits the number of styles, so all the cells share this one. */
+    private CellStyle problemStyle(Workbook workbook) {
+        CellStyle style = workbook.createCellStyle();
+        style.setFillForegroundColor(IndexedColors.ROSE.getIndex());
+        style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        return style;
     }
 
     private void writeSummary(Sheet sheet, String summary) {
@@ -67,7 +79,7 @@ class ExcelReport {
         }
     }
 
-    private void writeRecords(Sheet sheet, ComparisonConfig config, List<RecordLine> lines) {
+    private void writeRecords(Sheet sheet, ComparisonConfig config, List<RecordLine> lines, CellStyle problemStyle) {
         List<String> header = header(config);
         Row headerRow = sheet.createRow(0);
         for (int column = 0; column < header.size(); column++) {
@@ -78,7 +90,7 @@ class ExcelReport {
         sheet.setAutoFilter(new CellRangeAddress(0, lines.size(), 0, header.size() - 1));
 
         for (int i = 0; i < lines.size(); i++) {
-            writeRecord(sheet.createRow(i + 1), lines.get(i));
+            writeRecord(sheet.createRow(i + 1), lines.get(i), problemStyle);
         }
     }
 
@@ -99,21 +111,24 @@ class ExcelReport {
         return header;
     }
 
-    private void writeRecord(Row row, RecordLine line) {
+    private void writeRecord(Row row, RecordLine line, CellStyle problemStyle) {
         addText(row, text(line.status()));
         line.key().values().forEach(value -> addText(row, value));
         line.leftRow().ifPresentOrElse(number -> addCell(row).setCellValue(number), () -> addCell(row));
         line.rightRow().ifPresentOrElse(number -> addCell(row).setCellValue(number), () -> addCell(row));
         for (RecordLine.Pair pair : line.values()) {
-            addValue(row, pair.left());
-            addValue(row, pair.right());
+            addValue(row, pair.left(), problemStyle);
+            addValue(row, pair.right(), problemStyle);
         }
     }
 
-    private void addValue(Row row, RecordLine.Value value) {
+    private void addValue(Row row, RecordLine.Value value, CellStyle problemStyle) {
         value.amount().filter(amount -> amount.stripTrailingZeros().precision() <= EXCEL_DIGITS)
                 .map(BigDecimal::doubleValue)
                 .ifPresentOrElse(number -> addCell(row).setCellValue(number), () -> addText(row, value.text()));
+        if (value.problem()) {
+            row.getCell(row.getLastCellNum() - 1).setCellStyle(problemStyle);
+        }
     }
 
     /** Written as text, never as a formula, even if it starts with "=". */

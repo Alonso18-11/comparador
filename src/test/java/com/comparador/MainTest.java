@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.comparador.data.DataRow;
+import com.comparador.excel.ExcelSource;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -14,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -132,6 +135,62 @@ class MainTest {
                   - {left: INTERES, right: INTERES}
                   - {left: SEGURO DE DESGRAVAMEN, right: SEGURO DE DESGRAVAMEN}
                 report:""")).toString());
+    }
+
+    @Test
+    @DisplayName("SPEC 67: the Excel result is only written when it is asked for")
+    void writesExcelOnlyWhenAsked() throws IOException {
+        assertEquals(0, compareWithExcel("false"), text(err));
+        assertFalse(Files.exists(excelReport()));
+        assertFalse(text(out).contains("xlsx"), text(out));
+
+        Files.delete(tempDir.resolve("reports/" + REPORT_NAME + ".csv"));
+        Files.delete(tempDir.resolve("reports/" + REPORT_NAME + ".txt"));
+        assertEquals(0, compareWithExcel("true"), text(err));
+        assertTrue(Files.size(excelReport()) > 0);
+        assertTrue(text(out).contains("Reporte: " + excelReport()), text(out));
+        assertTrue(text(out).contains("Aviso: el archivo .xlsx contiene datos de todos los registros"), text(out));
+    }
+
+    @Test
+    @DisplayName("SPEC 73: an existing Excel result is never overwritten")
+    void neverOverwritesExcel() throws IOException {
+        Files.createDirectories(tempDir.resolve("reports"));
+        Files.writeString(excelReport(), "evidencia anterior");
+
+        assertEquals(2, compareWithExcel("true"));
+
+        assertTrue(text(err).contains("ya existe"), text(err));
+        assertEquals("evidencia anterior", Files.readString(excelReport()));
+    }
+
+    @Test
+    @DisplayName("SPEC 74: 100 000 records fit in the Excel result")
+    void writesLargeExcel() throws IOException {
+        StringBuilder rows = new StringBuilder("DNI,MONTO\n");
+        for (int i = 0; i < 100_000; i++) {
+            rows.append(String.format("%08d,%d.25%n", i, i));
+        }
+        write("left.csv", rows.toString());
+        write("right.csv", rows.toString().replace("00099999,99999.25", "00099999,1.00"));
+
+        assertEquals(1, run(write("config.yml", config() + "  excel: true\n").toString()), text(err));
+
+        List<DataRow> records = new ExcelSource(excelReport(), Optional.of("Registros"), 1, true, Optional.empty())
+                .read().rows();
+        assertEquals(100_000, records.size());
+        assertEquals(List.of("Diferencia", "00099999"), records.get(0).values().subList(0, 2));
+        assertEquals(List.of("Igual", "00099998"), records.get(99_999).values().subList(0, 2));
+    }
+
+    private int compareWithExcel(String value) throws IOException {
+        write("left.csv", BASE);
+        write("right.csv", BASE);
+        return run(write("config.yml", config() + "  excel: " + value + "\n").toString());
+    }
+
+    private Path excelReport() {
+        return tempDir.resolve("reports").resolve(REPORT_NAME + ".xlsx");
     }
 
     @Test

@@ -12,11 +12,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
 
-/** Saves the detail (.csv) and the summary (.txt) of a comparison. Never overwrites earlier evidence. */
+/** Saves the detail (.csv), the summary (.txt) and, if asked for, the result in Excel. Never overwrites earlier evidence. */
 public class ReportWriter {
 
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
@@ -33,7 +34,13 @@ public class ReportWriter {
             Files.createDirectories(directory);
             writeDetail(detailFile, new DetailReport().lines(result));
             Files.writeString(summaryFile, summary, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
-            return List.of(detailFile, summaryFile);
+            List<Path> files = new ArrayList<>(List.of(detailFile, summaryFile));
+            if (config.excelReport()) {
+                Path excelFile = directory.resolve(baseName + ".xlsx");
+                new ExcelReport().write(excelFile, config, result, summary);
+                files.add(excelFile);
+            }
+            return files;
         } catch (FileAlreadyExistsException e) {
             throw new ComparatorException("No se guardó el reporte porque ya existe: " + e.getFile(), e);
         } catch (IOException e) {

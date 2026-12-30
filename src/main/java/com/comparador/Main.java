@@ -51,6 +51,10 @@ public final class Main {
         // Printed before saving, so the result is not lost if the reports cannot be written.
         out.println(summary);
         new ReportWriter().write(config, result, summary, date).forEach(file -> out.println("Reporte: " + file));
+        if (config.excelReport()) {
+            out.println("Aviso: el archivo .xlsx contiene datos de todos los registros, no solo de los que tienen"
+                    + " problemas.");
+        }
         return result.matches();
     }
 
