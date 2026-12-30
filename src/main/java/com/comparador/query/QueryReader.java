@@ -22,7 +22,7 @@ import java.util.List;
 public class QueryReader {
 
     public DataTable read(QuerySource source) {
-        String sql = readSql(source.queryFile());
+        String sql = ReadOnlySql.check(readSql(source.queryFile()), source.queryFile());
         try (Connection connection = connect(source)) {
             return runWithoutChanges(connection, sql, source.queryFile());
         } catch (SQLException e) {

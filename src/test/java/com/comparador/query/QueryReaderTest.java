@@ -30,6 +30,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class QueryReaderTest {
 
@@ -151,16 +153,54 @@ class QueryReaderTest {
                 errorFor(new QuerySource(url, USER, PASSWORD, missing)));
     }
 
-    @Test
-    void neverChangesData() throws Exception {
+    @ParameterizedTest
+    @DisplayName("SPEC 35: anything but a single query is rejected and the data stays the same")
+    @ValueSource(strings = {
+        "DELETE FROM CUOTAS",
+        "-- SELECT\nDELETE FROM CUOTAS",
+        "/* SELECT */ DROP TABLE CUOTAS",
+        "SELECT DNI FROM CUOTAS; DELETE FROM CUOTAS",
+        "SELECT 'a;b' FROM CUOTAS; DELETE FROM CUOTAS;",
+        "SELECTOR",
+        "-- only a comment",
+        ""})
+    void rejectsAnythingButOneQuery(String sql) throws Exception {
         execute("INSERT INTO CUOTAS VALUES ('04172893', 4172893, 493.25, '')");
 
-        errorFor(query("DELETE FROM CUOTAS"));
+        String message = errorFor(query(sql));
 
+        assertTrue(message.contains("no se ejecutó"), message);
+        assertEquals(1, countRows());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "SELECT DNI FROM CUOTAS;",
+        "select DNI from CUOTAS ; \n -- the end; really\n",
+        "-- monthly report; reviewed\nSELECT DNI FROM CUOTAS",
+        "/* first; */ SELECT DNI FROM CUOTAS WHERE NOTA <> 'a;b''c;' AND \"DNI\" <> '--'",
+        "WITH X AS (SELECT DNI FROM CUOTAS) SELECT DNI FROM X"})
+    void acceptsCommentsQuotesAndFinalSemicolon(String sql) throws Exception {
+        execute("INSERT INTO CUOTAS VALUES ('04172893', 4172893, 493.25, '')");
+
+        assertEquals(List.of(new DataRow(1, List.of("04172893"))), query(sql).read().rows());
+    }
+
+    @Test
+    @DisplayName("SPEC 35: changes hidden inside a SELECT are never committed")
+    void neverCommitsChanges() throws Exception {
+        execute("INSERT INTO CUOTAS VALUES ('04172893', 4172893, 493.25, '')");
+
+        assertEquals(1, query("SELECT DNI FROM OLD TABLE (DELETE FROM CUOTAS)").read().rows().size());
+
+        assertEquals(1, countRows());
+    }
+
+    private int countRows() throws SQLException {
         try (Statement statement = database.createStatement();
                 ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM CUOTAS")) {
             result.next();
-            assertEquals(1, result.getInt(1));
+            return result.getInt(1);
         }
     }
 

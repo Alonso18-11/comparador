@@ -5,6 +5,8 @@ import com.comparador.compare.Amounts;
 import com.comparador.compare.ColumnRule;
 import com.comparador.compare.TotalColumns;
 import com.comparador.csv.CsvSource;
+import com.comparador.data.TableSource;
+import com.comparador.query.QuerySource;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.Charset;
@@ -15,6 +17,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 import org.yaml.snakeyaml.error.MarkedYAMLException;
 import org.yaml.snakeyaml.error.YAMLException;
 
@@ -22,10 +26,28 @@ import org.yaml.snakeyaml.error.YAMLException;
 public class ConfigReader {
 
     private static final Set<String> SIDES = Set.of("left", "right");
+    private static final Set<String> CSV_OPTIONS = Set.of("type", "path", "delimiter", "encoding", "header");
+    private static final Set<String> QUERY_OPTIONS = Set.of("type", "url", "user", "passwordEnv", "queryFile");
+
+    /** Forms such as ";PASSWORD=secret" and "//user:secret@server". */
+    private static final Pattern PASSWORD_IN_URL =
+            Pattern.compile("(password|passwd|pwd)\\s*=|//[^/@]*:[^/@]*@", Pattern.CASE_INSENSITIVE);
+    private static final Pattern VARIABLE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+
+    private final UnaryOperator<String> environment;
+
+    public ConfigReader() {
+        this(System::getenv);
+    }
+
+    /** @param environment gives the value of an environment variable, or null if it does not exist */
+    ConfigReader(UnaryOperator<String> environment) {
+        this.environment = environment;
+    }
 
     public ComparisonConfig read(Path file) {
-        ConfigSection root = new ConfigSection(file, "", parse(file),
-                Set.of("name", "left", "right", "key", "compare", "totals", "report"));
+        ConfigSection root = new ConfigSection(file, "", parse(file))
+                .allowOnly(Set.of("name", "left", "right", "key", "compare", "totals", "report"));
 
         ConfigSection key = root.requiredSection("key", SIDES);
         List<String> leftKey = key.requiredTextList("left");
@@ -45,7 +67,7 @@ public class ConfigReader {
                         .toList(),
                 root.section("totals", SIDES)
                         .map(totals -> new TotalColumns(totals.requiredText("left"), totals.requiredText("right"))),
-                readPath(root.requiredSection("report", Set.of("path"))));
+                readPath(root.requiredSection("report", Set.of("path")), "path"));
     }
 
     private Object parse(Path file) {
@@ -72,9 +94,47 @@ public class ConfigReader {
                 : "";
     }
 
-    private CsvSource readSource(ConfigSection root, String side) {
-        ConfigSection source = root.requiredSection(side, Set.of("path", "delimiter", "encoding", "header"));
-        CsvSource defaults = CsvSource.withDefaults(readPath(source));
+    private TableSource readSource(ConfigSection root, String side) {
+        ConfigSection source = root.requiredSection(side);
+        return switch (source.text("type").orElse("csv")) {
+            case "csv" -> readCsvSource(source.allowOnly(CSV_OPTIONS));
+            case "query" -> readQuerySource(source);
+            default -> throw source.error("type", "debe ser csv o query.");
+        };
+    }
+
+    private QuerySource readQuerySource(ConfigSection source) {
+        if (source.has("password")) {
+            throw source.error("password", "no está permitido: la contraseña no se escribe en este archivo."
+                    + " Guárdala en una variable de entorno y pon el nombre de la variable en 'passwordEnv'.");
+        }
+        source.allowOnly(QUERY_OPTIONS);
+        String url = source.requiredText("url");
+        if (PASSWORD_IN_URL.matcher(url).find()) {
+            throw source.error("url", "no debe contener la contraseña. Usa 'passwordEnv'.");
+        }
+        return new QuerySource(
+                url,
+                source.text("user").orElse(null),
+                source.text("passwordEnv").map(name -> readPassword(source, name)).orElse(null),
+                readPath(source, "queryFile"));
+    }
+
+    private String readPassword(ConfigSection source, String variable) {
+        if (!VARIABLE_NAME.matcher(variable).matches()) {
+            // The text is not shown: it could be the password itself, written here by mistake.
+            throw source.error("passwordEnv", "debe ser el nombre de una variable de entorno, no la contraseña."
+                    + " Ejemplo: COMPARADOR_DB_PASSWORD");
+        }
+        String password = environment.apply(variable);
+        if (password == null) {
+            throw source.error("passwordEnv", "indica la variable de entorno " + variable + ", que no existe.");
+        }
+        return password;
+    }
+
+    private CsvSource readCsvSource(ConfigSection source) {
+        CsvSource defaults = CsvSource.withDefaults(readPath(source, "path"));
         return new CsvSource(
                 defaults.path(),
                 source.rawText("delimiter").map(text -> readDelimiter(source, text)).orElse(defaults.delimiter()),
@@ -82,12 +142,12 @@ public class ConfigReader {
                 source.text("header").map(text -> readHeader(source, text)).orElse(defaults.header()));
     }
 
-    private Path readPath(ConfigSection section) {
-        String text = section.requiredText("path");
+    private Path readPath(ConfigSection section, String option) {
+        String text = section.requiredText(option);
         try {
             return Path.of(text);
         } catch (InvalidPathException e) {
-            throw section.error("path", "no es una ruta válida. Usa '/' en vez de '\\'.");
+            throw section.error(option, "no es una ruta válida. Usa '/' en vez de '\\'.");
         }
     }
 

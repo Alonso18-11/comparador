@@ -1,6 +1,7 @@
 package com.comparador.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,6 +10,7 @@ import com.comparador.FileComparison;
 import com.comparador.compare.ColumnRule;
 import com.comparador.compare.TotalColumns;
 import com.comparador.csv.CsvSource;
+import com.comparador.query.QuerySource;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.Charset;
@@ -16,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,7 +43,14 @@ class ConfigReaderTest {
               path: reports/
             """;
 
-    private final ConfigReader reader = new ConfigReader();
+    private static final String QUERY = MINIMAL.replace("  path: right.csv", """
+              type: query
+              url: "jdbc:h2:mem:practica;MODE=DB2"
+              user: qa
+              passwordEnv: DB_PASSWORD
+              queryFile: cuotas.sql""".indent(2).stripTrailing());
+
+    private final ConfigReader reader = new ConfigReader(Map.of("DB_PASSWORD", "clave-inventada")::get);
 
     @TempDir
     Path tempDir;
@@ -150,6 +160,68 @@ class ConfigReaderTest {
                 Arguments.of(report, "compare:\n  - {left: M, right: M, type: text, tolerance: 1}\n" + report,
                         "'compare[1].tolerance' solo se puede usar"),
                 Arguments.of(report, "totals:\n  left: M\n" + report, "'totals.right' es obligatorio"));
+    }
+
+    @Test
+    void readsQuerySourceWithPasswordFromEnvironment() throws IOException {
+        assertEquals(new QuerySource("jdbc:h2:mem:practica;MODE=DB2", "qa", "clave-inventada", Path.of("cuotas.sql")),
+                reader.read(write(QUERY)).right());
+    }
+
+    @Test
+    void userAndPasswordAreOptionalInQuery() throws IOException {
+        Path file = write(QUERY.replace("  user: qa\n", "").replace("  passwordEnv: DB_PASSWORD\n", ""));
+
+        assertEquals(new QuerySource("jdbc:h2:mem:practica;MODE=DB2", null, null, Path.of("cuotas.sql")),
+                reader.read(file).right());
+    }
+
+    @Test
+    void acceptsExplicitCsvType() throws IOException {
+        assertEquals(CsvSource.withDefaults(Path.of("left.csv")),
+                reader.read(write(MINIMAL.replace("path: left.csv", "type: csv\n  path: left.csv"))).left());
+    }
+
+    @Test
+    @DisplayName("SPEC 33: a missing environment variable is an error that names it")
+    void failsWhenPasswordVariableDoesNotExist() throws IOException {
+        String message = errorFor(write(QUERY.replace("DB_PASSWORD", "NO_EXISTE")));
+
+        assertTrue(message.contains("'right.passwordEnv' indica la variable de entorno NO_EXISTE"), message);
+    }
+
+    @ParameterizedTest
+    @DisplayName("SPEC 34: a password written in the YAML is rejected and never shown")
+    @MethodSource("configsWithPassword")
+    void rejectsPasswordInConfig(String original, String changed, String expected) throws IOException {
+        assertTrue(QUERY.contains(original), original);
+
+        String message = errorFor(write(QUERY.replace(original, changed)));
+
+        assertTrue(message.contains(expected), message);
+        assertFalse(message.contains("secreto"), message);
+    }
+
+    static List<Arguments> configsWithPassword() {
+        return List.of(
+                Arguments.of("passwordEnv: DB_PASSWORD", "password: secreto-1", "'right.password' no está permitido"),
+                Arguments.of("passwordEnv: DB_PASSWORD", "clave: secreto-1", "'right.clave' no es una opción"),
+                Arguments.of("passwordEnv: DB_PASSWORD", "passwordEnv: secreto-1", "'right.passwordEnv' debe ser"),
+                Arguments.of("MODE=DB2", "Password=secreto", "'right.url' no debe contener la contraseña"),
+                Arguments.of("jdbc:h2:mem:practica", "jdbc:otra://qa:secreto@equipo/base",
+                        "'right.url' no debe contener la contraseña"));
+    }
+
+    @Test
+    void explainsInvalidQuerySource() throws IOException {
+        assertTrue(errorFor(write(QUERY.replace("type: query", "type: excel")))
+                .contains("'right.type' debe ser csv o query"));
+        assertTrue(errorFor(write(QUERY.replace("  queryFile: cuotas.sql\n", "")))
+                .contains("'right.queryFile' es obligatorio"));
+        assertTrue(errorFor(write(QUERY.replace("user: qa", "delimiter: x")))
+                .contains("'right.delimiter' no es una opción válida"));
+        assertTrue(errorFor(write(MINIMAL.replace("path: left.csv", "path: left.csv\n  url: x")))
+                .contains("'left.url' no es una opción válida"));
     }
 
     @Test

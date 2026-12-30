@@ -17,6 +17,8 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class MainTest {
 
@@ -167,6 +169,36 @@ class MainTest {
         assertEquals(1, compare(BASE, "DNI,MONTO\n"));
 
         assertTrue(summary().contains("Resultado: NO CUADRA"), summary());
+    }
+
+    @ParameterizedTest
+    @DisplayName("SPEC 33 to 37 and 39: query errors exit with 2 and write no reports")
+    @CsvSource(delimiter = '|', textBlock = """
+            passwordEnv: COMPARADOR_NO_EXISTE | SELECT 1 AS DNI       | variable de entorno COMPARADOR_NO_EXISTE
+            password: secreto                 | SELECT 1 AS DNI       | 'right.password' no está permitido
+            user: qa                          | DELETE FROM CUOTAS    | no se ejecutó
+            user: qa                          | SELECT * FROM NOTABLE | Error al ejecutar la query
+            url: "jdbc:noexiste:base"         | SELECT 1 AS DNI       | No se pudo conectar
+            queryFile: "no-existe.sql"        | SELECT 1 AS DNI       | No se encontró el archivo de la query
+            """)
+    void queryErrorsExitWithTwo(String option, String sql, String expected) throws IOException {
+        write("left.csv", BASE);
+        String folder = tempDir.toString().replace('\\', '/');
+        String source = "right:\n  type: query\n";
+        if (!option.startsWith("url")) {
+            source += "  url: \"jdbc:h2:mem:\"\n";
+        }
+        if (!option.startsWith("queryFile")) {
+            source += "  queryFile: \"" + write("query.sql", sql).toString().replace('\\', '/') + "\"\n";
+        }
+        String config = config().replace("right:\n  path: \"" + folder + "/right.csv\"\n",
+                source + "  " + option + "\n");
+
+        assertEquals(2, run(write("config.yml", config).toString()));
+
+        assertTrue(text(err).startsWith("ERROR: ") && text(err).contains(expected), text(err));
+        assertFalse(text(err).contains("secreto"), text(err));
+        assertFalse(Files.exists(tempDir.resolve("reports")));
     }
 
     @Test

@@ -15,7 +15,7 @@ class ConfigSection {
     private final String location;
     private final Map<?, ?> values;
 
-    ConfigSection(Path file, String location, Object content, Set<String> allowedOptions) {
+    ConfigSection(Path file, String location, Object content) {
         this.file = file;
         this.location = location;
         if (!(content instanceof Map<?, ?> map)) {
@@ -24,12 +24,21 @@ class ConfigSection {
                     + " debe contener opciones con la forma 'nombre: valor'.");
         }
         this.values = map;
-        for (Object option : map.keySet()) {
+    }
+
+    /** Fails if there is any other option: ignoring a misspelled one would hide the mistake. */
+    ConfigSection allowOnly(Set<String> allowedOptions) {
+        for (Object option : values.keySet()) {
             if (!allowedOptions.contains(String.valueOf(option))) {
                 throw error(String.valueOf(option), "no es una opción válida. Opciones: "
                         + String.join(", ", allowedOptions.stream().sorted().toList()));
             }
         }
+        return this;
+    }
+
+    boolean has(String option) {
+        return values.containsKey(option);
     }
 
     /** The value exactly as written, or empty if the option is missing or blank. */
@@ -67,20 +76,29 @@ class ConfigSection {
     }
 
     ConfigSection requiredSection(String option, Set<String> allowedOptions) {
-        return section(option, allowedOptions).orElseThrow(() -> error(option, "es obligatorio."));
+        return requiredSection(option).allowOnly(allowedOptions);
+    }
+
+    /** For a section whose options depend on its content. The caller must use allowOnly. */
+    ConfigSection requiredSection(String option) {
+        return section(option).orElseThrow(() -> error(option, "es obligatorio."));
     }
 
     Optional<ConfigSection> section(String option, Set<String> allowedOptions) {
+        return section(option).map(section -> section.allowOnly(allowedOptions));
+    }
+
+    private Optional<ConfigSection> section(String option) {
         return isMissing(option)
                 ? Optional.empty()
-                : Optional.of(new ConfigSection(file, locate(option), values.get(option), allowedOptions));
+                : Optional.of(new ConfigSection(file, locate(option), values.get(option)));
     }
 
     List<ConfigSection> sections(String option, Set<String> allowedOptions) {
         List<ConfigSection> sections = new ArrayList<>();
         for (Object item : list(option)) {
             String itemLocation = locate(option) + "[" + (sections.size() + 1) + "]";
-            sections.add(new ConfigSection(file, itemLocation, item, allowedOptions));
+            sections.add(new ConfigSection(file, itemLocation, item).allowOnly(allowedOptions));
         }
         return sections;
     }
