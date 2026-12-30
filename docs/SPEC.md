@@ -18,7 +18,8 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 | 2 | CSV contra resultado de una query por JDBC (base local de práctica) | **Terminada** (sección 8) |
 | 3 | Leer Excel `.xlsx`, comparar fechas y aceptar montos con separador de miles | **Terminada** (sección 9) |
 | 4 | Filas que no son registros, totales de varias columnas y resultado en Excel | **Terminada** (sección 10) |
-| 5 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
+| 5 | Generar la configuración, CSV irregulares, valores equivalentes y varias hojas | **Hacer ahora** (sección 11) |
+| 6 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
 
@@ -442,3 +443,139 @@ Columnas de la hoja Registros: estado, clave, fila en la izquierda, fila en la d
 - Elegir colores, columnas u orden del Excel de resultado.
 - Comparar el total escrito en el reporte con la suma de sus registros.
 - Detectar sola qué filas no son registros.
+
+## 11. Etapa 5 — Adaptarse a cualquier reporte
+
+El objetivo es que un reporte nuevo se pueda comparar solo con configuración, y que esa configuración no haya que escribirla desde cero. Si la herramienta no entiende algo, se detiene y lo dice: nunca da un `CUADRA` falso.
+
+Las configuraciones anteriores siguen funcionando sin cambios.
+
+### 11.1 CSV irregulares
+
+`firstRow`, `skipRows` y `totalLabel` también se pueden usar en un CSV, con las mismas reglas que en Excel (secciones 9.2 y 10.2):
+
+```yaml
+left:
+  path: "data/reporte.csv"
+  firstRow: 3
+  skipRows: ["SUBTOTAL", "Generado el"]
+  totalLabel: "TOTAL"
+```
+
+- Las filas anteriores a `firstRow`, las ignoradas y la de totales pueden tener cualquier cantidad de valores. Los registros deben seguir teniendo la misma cantidad que la cabecera.
+- El detalle muestra la fila real del archivo.
+- En una query no se admiten: es un error de configuración (código `2`). Ahí se resuelve en el SQL.
+
+### 11.2 Generar la configuración
+
+```
+java -jar comparador.jar init <izquierda> <derecha> <salida.yml>
+```
+
+Lee dos archivos, CSV o `.xlsx`, y escribe un **borrador** de la configuración. No compara: la persona revisa el borrador y después ejecuta la comparación como siempre. Usa solo reglas, sin servicios externos: ningún dato sale del equipo.
+
+Lo que detecta de cada archivo, leyendo todas sus filas:
+
+- El tipo, por su contenido y no por su extensión.
+- En un CSV, el separador (coma, punto y coma, tabulación o `|`) y la codificación (UTF-8 o, si no lo es, `windows-1252`).
+- La fila donde empieza la tabla y si tiene cabecera.
+- Las filas que empiezan con `TOTAL` o `SUBTOTAL`, que propone en `skipRows`. De otras filas sospechosas solo indica el número, en un comentario.
+- Si un Excel tiene varias hojas, es un error (código `2`) que las lista. Se elige una con `reporte.xlsx#Cuotas`.
+
+Cómo propone las columnas:
+
+- **Clave:** la menor combinación de columnas, hasta tres, que no está vacía, casi no se repite y tiene más valores en común entre los dos lados. "Casi" significa hasta un 5 % de claves repetidas, o una sola en archivos pequeños: un duplicado puede ser justo el error que se busca. Si hay repetidas, un comentario lo advierte.
+- Una columna que solo numera las filas (1, 2, 3...) nunca se propone como clave, porque coincide aunque los registros sean otros.
+- **Columnas a comparar:** primero empareja las que se llaman igual, sin distinguir mayúsculas, tildes, espacios ni signos. Después, las que tienen el mismo valor en al menos el 80 % de las claves en común. Un comentario indica cuáles se emparejaron por sus valores.
+- **Tipo:** `amount` o `date` si al menos el 95 % de los valores lo son. Un número con ceros iniciales, o una columna que solo tiene enteros, se propone como `text`, que es lo más estricto.
+- **Totales:** todas las columnas `amount`.
+- Las columnas sin pareja se listan en un comentario, para que no queden sin comparar sin que se note.
+
+Reglas del borrador:
+
+- Si no encuentra una clave confiable, deja `key` vacío y lo avisa. Esa configuración no se puede ejecutar hasta completarla.
+- Contiene nombres de columnas, números de fila y opciones, pero nunca valores de los registros.
+- `excel` queda en `false`.
+- Nunca sobrescribe un archivo: si la salida ya existe, es un error (código `2`).
+- Termina con código `0` si escribió el borrador y `2` si hubo un error. La consola recuerda revisar la clave antes de comparar.
+
+### 11.3 Valores equivalentes
+
+```yaml
+compare:
+  - left: "ESTADO"
+    right: "EST"
+    type: text
+    equivalents:                    # opcional, solo para text
+      - ["VIGENTE", "VIG"]
+      - ["CANCELADO", "CAN", "C"]
+```
+
+- Dos valores del mismo grupo son iguales. Los que no están en ningún grupo se comparan como hasta ahora.
+- El texto debe ser exacto después de recortar espacios: `Vig` no es `VIG`.
+- No se puede usar en la clave ni en columnas `amount` o `date`.
+- Un valor repetido, en el mismo grupo o en dos distintos, o un grupo con un solo valor, es un error de configuración (código `2`).
+- El resumen muestra cuántos valores se aceptaron por equivalencia, para que no pasen en silencio.
+- Los reportes muestran el valor original de cada lado.
+
+### 11.4 Varias hojas como una sola tabla
+
+```yaml
+left:
+  type: excel
+  path: "data/reporte.xlsx"
+  sheets: ["Enero", "Febrero"]      # o "*" para todas
+```
+
+- `sheets` y `sheet` no se pueden usar juntos.
+- `firstRow`, `header`, `skipRows` y `totalLabel` se aplican igual a cada hoja.
+- Todas deben tener las mismas columnas, aunque estén en otro orden. Si a una le falta o le sobra alguna, es un error (código `2`) que indica la hoja y la columna. Con `header: false`, deben tener la misma cantidad.
+- `"*"` incluye las hojas ocultas y omite las que solo tienen un gráfico.
+- La fila se muestra con su hoja, por ejemplo `Enero!24`.
+- Una clave que está en dos hojas es una clave duplicada.
+- El resumen muestra los registros leídos de cada hoja.
+
+### 11.5 Casos que deben probarse (JUnit)
+
+| # | Caso | Esperado |
+|---|---|---|
+| 76 | CSV con título, subtotales, nota y total, configurado | Se comparan solo los registros, con su fila real |
+| 77 | El mismo CSV sin configurar esas opciones | Error o registros reportados, nunca `CUADRA` |
+| 78 | Registro con valores de menos en un CSV con `skipRows` | Error con archivo y fila, código de salida 2 |
+| 79 | `firstRow`, `skipRows` o `totalLabel` en una query | Error de configuración, código de salida 2 |
+| 80 | `init` con dos CSV: uno con coma y UTF-8, otro con `;` y `windows-1252` | El borrador tiene los dos formatos correctos |
+| 81 | `init` con un Excel con título y subtotales | Propone `firstRow` y `skipRows` |
+| 82 | Clave de una columna, de dos, y con un duplicado | Propone la correcta; con el duplicado, lo advierte |
+| 83 | Columna que solo numera las filas | No se propone como clave |
+| 84 | Ninguna clave confiable | `key` vacío, aviso, y la comparación termina con código 2 |
+| 85 | Columnas con el mismo nombre escrito distinto, y con otro nombre pero los mismos valores | Se emparejan; las segundas, con un comentario |
+| 86 | Columna sin pareja | Aparece en un comentario |
+| 87 | Columnas de montos, fechas, enteros y códigos con ceros iniciales | `amount`, `date`, `text` y `text` |
+| 88 | Contenido del borrador | No tiene valores de los registros |
+| 89 | Borrador generado con los ejemplos y ejecutado sin cambios | Encuentra las mismas diferencias que la configuración escrita a mano |
+| 90 | El archivo de salida ya existe, o un Excel con varias hojas sin indicar cuál | Error, código de salida 2, y el archivo anterior no cambia |
+| 91 | `VIG` contra `VIGENTE`, con `equivalents` y sin él | Con él, iguales y contados en el resumen; sin él, diferencia |
+| 92 | Valor fuera de los grupos, y `Vig` contra `VIG` | Diferencia |
+| 93 | Valor en dos grupos, grupo de un solo valor, o `equivalents` en `amount` | Error de configuración, código de salida 2 |
+| 94 | Dos hojas con las mismas columnas en distinto orden | Se leen como una sola tabla |
+| 95 | Hoja con una columna de más o de menos | Error con la hoja y la columna, código de salida 2 |
+| 96 | La misma clave en dos hojas | Clave duplicada, con las filas `Enero!5` y `Febrero!9` |
+| 97 | `sheets: "*"` con una hoja oculta y una de gráfico | Lee la oculta y omite el gráfico |
+| 98 | `sheet` y `sheets` juntos, o una hoja que no existe | Error de configuración, código de salida 2 |
+
+### 11.6 Orden de trabajo
+
+1. CSV irregulares (casos 76 a 79).
+2. `init`: formato, tabla y filas que no son registros (casos 80, 81, 88 y 90).
+3. `init`: clave, columnas y tipos (casos 82 a 87 y 89).
+4. Valores equivalentes (casos 91 a 93).
+5. Varias hojas (casos 94 a 98).
+6. Ejemplo y README.
+
+### 11.7 Fuera de alcance (etapa 5)
+
+- Inteligencia artificial: la comparación debe ser exacta, repetible y explicable.
+- `init` con una query. Se puede exportar su resultado a CSV para generar el borrador y después cambiar ese lado a `query`.
+- Leer PDF, imágenes o archivos con contraseña.
+- Completar los ceros iniciales de un identificador: podría esconder un error real del reporte.
+- Leer `.xls` y texto de ancho fijo. Se evaluará si aparece un reporte que lo necesite.
