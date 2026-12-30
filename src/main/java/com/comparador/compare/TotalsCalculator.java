@@ -1,7 +1,7 @@
 package com.comparador.compare;
 
-import com.comparador.csv.CsvRow;
-import com.comparador.csv.CsvTable;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -12,19 +12,19 @@ import java.util.Optional;
  */
 class TotalsCalculator {
 
-    Totals calculate(CsvTable left, CsvTable right, Optional<TotalColumns> columns, List<ColumnRule> rules) {
+    Totals calculate(DataTable left, DataTable right, Optional<TotalColumns> columns, List<ColumnRule> rules) {
         return new Totals(count(left), count(right), columns.map(names -> new Totals.Sums(
                 sum(left, names.left()), sum(right, names.right()), toleranceFor(names, rules))));
     }
 
-    private long count(CsvTable table) {
+    private long count(DataTable table) {
         return table.rows().stream().filter(row -> !row.isEmpty()).count();
     }
 
-    private BigDecimal sum(CsvTable table, String column) {
+    private BigDecimal sum(DataTable table, String column) {
         int position = table.columnIndex(column);
         BigDecimal sum = BigDecimal.ZERO;
-        for (CsvRow row : table.rows()) {
+        for (DataRow row : table.rows()) {
             sum = sum.add(Amounts.parse(row.values().get(position)).orElse(BigDecimal.ZERO));
         }
         return sum;

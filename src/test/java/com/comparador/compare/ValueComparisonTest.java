@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.comparador.ComparatorException;
 import com.comparador.csv.CsvReader;
-import com.comparador.csv.CsvRow;
 import com.comparador.csv.CsvSource;
-import com.comparador.csv.CsvTable;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -147,8 +147,8 @@ class ValueComparisonTest {
     }
 
     private KeyIndex index(String dni, String amount) {
-        CsvTable table = new CsvTable(Path.of("test.csv"), List.of("DNI", "MONTO"),
-                List.of(new CsvRow(2, List.of(dni, amount))));
+        DataTable table = new DataTable("el archivo test.csv", List.of("DNI", "MONTO"),
+                List.of(new DataRow(2, List.of(dni, amount))));
         return indexer.index(table, List.of("DNI"));
     }
 

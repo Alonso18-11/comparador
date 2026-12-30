@@ -1,7 +1,7 @@
 package com.comparador.compare;
 
-import com.comparador.csv.CsvRow;
-import com.comparador.csv.CsvTable;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,12 +10,12 @@ import java.util.Map;
 /** Groups the rows of a table by key and sets aside the ones that cannot be compared. */
 public class KeyIndexer {
 
-    public KeyIndex index(CsvTable table, List<String> keyColumns) {
+    public KeyIndex index(DataTable table, List<String> keyColumns) {
         List<Integer> positions = keyColumns.stream().map(table::columnIndex).toList();
 
-        Map<RecordKey, List<CsvRow>> rowsByKey = new LinkedHashMap<>();
+        Map<RecordKey, List<DataRow>> rowsByKey = new LinkedHashMap<>();
         List<Long> emptyKeys = new ArrayList<>();
-        for (CsvRow row : table.rows()) {
+        for (DataRow row : table.rows()) {
             RecordKey key = RecordKey.of(row, positions);
             if (key.isEmpty()) {
                 emptyKeys.add(row.number());
@@ -24,13 +24,13 @@ public class KeyIndexer {
             }
         }
 
-        Map<RecordKey, CsvRow> unique = new LinkedHashMap<>();
+        Map<RecordKey, DataRow> unique = new LinkedHashMap<>();
         Map<RecordKey, List<Long>> duplicates = new LinkedHashMap<>();
         rowsByKey.forEach((key, rows) -> {
             if (rows.size() == 1) {
                 unique.put(key, rows.get(0));
             } else {
-                duplicates.put(key, rows.stream().map(CsvRow::number).toList());
+                duplicates.put(key, rows.stream().map(DataRow::number).toList());
             }
         });
         return new KeyIndex(table, positions, unique, duplicates, emptyKeys);

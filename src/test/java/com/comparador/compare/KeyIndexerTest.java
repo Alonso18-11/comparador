@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.comparador.ComparatorException;
 import com.comparador.csv.CsvReader;
-import com.comparador.csv.CsvRow;
 import com.comparador.csv.CsvSource;
-import com.comparador.csv.CsvTable;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,14 +18,14 @@ import org.junit.jupiter.api.Test;
 
 class KeyIndexerTest {
 
-    private static final Path FILE = Path.of("test.csv");
+    private static final String ORIGIN = "el archivo test.csv";
 
     private final KeyIndexer indexer = new KeyIndexer();
 
     @Test
     @DisplayName("SPEC 9: a duplicate key is reported with all its rows and is not comparable")
     void setsDuplicateKeysAside() {
-        CsvTable table = new CsvReader().read(
+        DataTable table = new CsvReader().read(
                 CsvSource.withDefaults(Path.of("src", "test", "resources", "csv", "duplicate-key.csv")));
 
         KeyIndex index = indexer.index(table, List.of("DNI"));
@@ -37,12 +37,12 @@ class KeyIndexerTest {
 
     @Test
     void indexesUniqueKeysInFileOrder() {
-        CsvTable table = table(List.of("DNI", "MONTO"), List.of("31860427", "1"), List.of("04172893", "2"));
+        DataTable table = table(List.of("DNI", "MONTO"), List.of("31860427", "1"), List.of("04172893", "2"));
 
         KeyIndex index = indexer.index(table, List.of("DNI"));
 
         assertEquals(List.of(key("31860427"), key("04172893")), new ArrayList<>(index.uniqueRows().keySet()));
-        assertEquals(new CsvRow(3, List.of("04172893", "2")), index.uniqueRows().get(key("04172893")));
+        assertEquals(new DataRow(3, List.of("04172893", "2")), index.uniqueRows().get(key("04172893")));
         assertEquals(Map.of(), index.duplicateRowNumbers());
         assertEquals(List.of(), index.emptyKeyRowNumbers());
     }
@@ -50,7 +50,7 @@ class KeyIndexerTest {
     @Test
     @DisplayName("SPEC 20: empty keys are reported with their rows")
     void reportsEmptyKeysSeparatelyInsteadOfAsDuplicates() {
-        CsvTable table = table(List.of("DNI", "MONTO"),
+        DataTable table = table(List.of("DNI", "MONTO"),
                 List.of("", "1"), List.of("04172893", "2"), List.of("", "3"));
 
         KeyIndex index = indexer.index(table, List.of("DNI"));
@@ -62,7 +62,7 @@ class KeyIndexerTest {
 
     @Test
     void usesAllColumnsOfCompositeKey() {
-        CsvTable table = table(List.of("A", "B"),
+        DataTable table = table(List.of("A", "B"),
                 List.of("1", "23"), List.of("12", "3"), List.of("1", ""), List.of("1", "23"), List.of("", ""));
 
         KeyIndex index = indexer.index(table, List.of("A", "B"));
@@ -74,7 +74,7 @@ class KeyIndexerTest {
 
     @Test
     void failsWhenKeyColumnDoesNotExist() {
-        CsvTable table = table(List.of("DNI", "MONTO"));
+        DataTable table = table(List.of("DNI", "MONTO"));
 
         assertEquals("La columna 'CODIGO' no existe en el archivo test.csv. Columnas disponibles: DNI, MONTO",
                 errorFor(table, "CODIGO"));
@@ -82,12 +82,12 @@ class KeyIndexerTest {
 
     @Test
     void failsWhenKeyColumnIsRepeatedInHeader() {
-        CsvTable table = table(List.of("DNI", "DNI"));
+        DataTable table = table(List.of("DNI", "DNI"));
 
         assertEquals("La columna 'DNI' aparece más de una vez en el archivo test.csv.", errorFor(table, "DNI"));
     }
 
-    private String errorFor(CsvTable table, String column) {
+    private String errorFor(DataTable table, String column) {
         return assertThrows(ComparatorException.class, () -> indexer.index(table, List.of(column))).getMessage();
     }
 
@@ -96,11 +96,11 @@ class KeyIndexerTest {
     }
 
     @SafeVarargs
-    private static CsvTable table(List<String> columns, List<String>... rows) {
-        List<CsvRow> csvRows = new ArrayList<>();
+    private static DataTable table(List<String> columns, List<String>... rows) {
+        List<DataRow> csvRows = new ArrayList<>();
         for (List<String> values : rows) {
-            csvRows.add(new CsvRow(csvRows.size() + 2, values));
+            csvRows.add(new DataRow(csvRows.size() + 2, values));
         }
-        return new CsvTable(FILE, columns, csvRows);
+        return new DataTable(ORIGIN, columns, csvRows);
     }
 }

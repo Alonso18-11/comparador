@@ -20,8 +20,8 @@ public class SummaryReport {
         StringBuilder text = new StringBuilder();
         text.append(String.format("Comparación: %s%n", config.name()));
         text.append(String.format("Fecha:       %s%n", DATE.format(date)));
-        text.append(String.format("Izquierda:   %s%n", config.left().path()));
-        text.append(String.format("Derecha:     %s%n%n", config.right().path()));
+        text.append(String.format("Izquierda:   %s%n", config.left().label()));
+        text.append(String.format("Derecha:     %s%n%n", config.right().label()));
 
         text.append(String.format(SIDES_FORMAT, "", "Izquierda", "Derecha"));
         text.append(String.format(SIDES_FORMAT, "Registros", totals.leftCount(), totals.rightCount()));

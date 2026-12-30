@@ -1,15 +1,15 @@
-package com.comparador.csv;
+package com.comparador.data;
 
 import java.util.List;
 
 /**
  * One data row. Values are always text, already trimmed.
  *
- * @param number row number in the file as a spreadsheet shows it: the first row, header included, is 1
+ * @param number row number in its source; in a file, as a spreadsheet shows it: the header is row 1
  */
-public record CsvRow(long number, List<String> values) {
+public record DataRow(long number, List<String> values) {
 
-    public CsvRow {
+    public DataRow {
         values = List.copyOf(values);
     }
 

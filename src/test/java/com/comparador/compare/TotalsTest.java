@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.comparador.ComparatorException;
 import com.comparador.csv.CsvReader;
-import com.comparador.csv.CsvRow;
 import com.comparador.csv.CsvSource;
-import com.comparador.csv.CsvTable;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -129,10 +129,10 @@ class TotalsTest {
 
     @SafeVarargs
     private KeyIndex rows(List<String>... rows) {
-        List<CsvRow> csvRows = new ArrayList<>();
+        List<DataRow> csvRows = new ArrayList<>();
         for (List<String> values : rows) {
-            csvRows.add(new CsvRow(csvRows.size() + 2, values));
+            csvRows.add(new DataRow(csvRows.size() + 2, values));
         }
-        return indexer.index(new CsvTable(Path.of("test.csv"), List.of("DNI", "MONTO"), csvRows), List.of("DNI"));
+        return indexer.index(new DataTable("el archivo test.csv", List.of("DNI", "MONTO"), csvRows), List.of("DNI"));
     }
 }

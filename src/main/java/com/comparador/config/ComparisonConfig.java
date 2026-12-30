@@ -2,7 +2,7 @@ package com.comparador.config;
 
 import com.comparador.compare.ColumnRule;
 import com.comparador.compare.TotalColumns;
-import com.comparador.csv.CsvSource;
+import com.comparador.data.TableSource;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -10,8 +10,8 @@ import java.util.Optional;
 /** Everything needed to run one comparison, already validated. */
 public record ComparisonConfig(
         String name,
-        CsvSource left,
-        CsvSource right,
+        TableSource left,
+        TableSource right,
         List<String> leftKey,
         List<String> rightKey,
         List<ColumnRule> rules,

@@ -1,7 +1,7 @@
 package com.comparador.compare;
 
-import com.comparador.csv.CsvRow;
-import com.comparador.csv.CsvTable;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import java.util.List;
 import java.util.Map;
 
@@ -15,9 +15,9 @@ import java.util.Map;
  * @param emptyKeyRowNumbers rows whose key is empty
  */
 public record KeyIndex(
-        CsvTable table,
+        DataTable table,
         List<Integer> keyPositions,
-        Map<RecordKey, CsvRow> uniqueRows,
+        Map<RecordKey, DataRow> uniqueRows,
         Map<RecordKey, List<Long>> duplicateRowNumbers,
         List<Long> emptyKeyRowNumbers) {
 
@@ -26,7 +26,7 @@ public record KeyIndex(
         return uniqueRows.containsKey(key) || duplicateRowNumbers.containsKey(key);
     }
 
-    RecordKey keyOf(CsvRow row) {
+    RecordKey keyOf(DataRow row) {
         return RecordKey.of(row, keyPositions);
     }
 

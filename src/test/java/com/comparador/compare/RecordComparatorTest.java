@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.comparador.csv.CsvReader;
-import com.comparador.csv.CsvRow;
 import com.comparador.csv.CsvSource;
-import com.comparador.csv.CsvTable;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -99,11 +99,11 @@ class RecordComparatorTest {
     }
 
     private KeyIndex keys(String... values) {
-        List<CsvRow> rows = new ArrayList<>();
+        List<DataRow> rows = new ArrayList<>();
         for (String value : values) {
-            rows.add(new CsvRow(rows.size() + 2, List.of(value)));
+            rows.add(new DataRow(rows.size() + 2, List.of(value)));
         }
-        return indexer.index(new CsvTable(Path.of("test.csv"), List.of("DNI"), rows), List.of("DNI"));
+        return indexer.index(new DataTable("el archivo test.csv", List.of("DNI"), rows), List.of("DNI"));
     }
 
     private static RecordKey key(String value) {

@@ -1,6 +1,8 @@
 package com.comparador.csv;
 
 import com.comparador.ComparatorException;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
@@ -22,10 +24,10 @@ public class CsvReader {
     /** Byte 0x1A, written by AS/400 exports after the last line. */
     private static final String END_OF_FILE_MARK = "\032";
 
-    public CsvTable read(CsvSource source) {
+    public DataTable read(CsvSource source) {
         requireFile(source.path());
 
-        List<CsvRow> rows = readRows(source);
+        List<DataRow> rows = readRows(source);
         removeTrailingEmptyRows(rows);
         removeEndOfFileMark(rows);
         if (rows.isEmpty()) {
@@ -40,7 +42,7 @@ public class CsvReader {
         if (unnamedLastColumn) {
             columns = columns.subList(0, columns.size() - 1);
         }
-        return new CsvTable(source.path(), columns,
+        return new DataTable("el archivo " + source.path(), columns,
                 alignToColumns(rows, columns.size(), unnamedLastColumn, source.path()));
     }
 
@@ -53,7 +55,7 @@ public class CsvReader {
         }
     }
 
-    private List<CsvRow> readRows(CsvSource source) {
+    private List<DataRow> readRows(CsvSource source) {
         // Empty lines are kept so that row numbers match what the user sees in the file.
         CSVFormat format = CSVFormat.DEFAULT.builder()
                 .setDelimiter(source.delimiter())
@@ -61,7 +63,7 @@ public class CsvReader {
                 .setIgnoreSurroundingSpaces(true)
                 .get();
 
-        List<CsvRow> rows = new ArrayList<>();
+        List<DataRow> rows = new ArrayList<>();
         // This reader fails on bytes that do not match the encoding instead of replacing them silently.
         try (Reader reader = Files.newBufferedReader(source.path(), source.encoding());
                 CSVParser parser = CSVParser.parse(reader, format)) {
@@ -74,7 +76,7 @@ public class CsvReader {
         }
     }
 
-    private CsvRow toRow(CSVRecord record) {
+    private DataRow toRow(CSVRecord record) {
         List<String> values = new ArrayList<>();
         for (String value : record) {
             // Excel adds this invisible mark at the start of UTF-8 files; it would corrupt the first column.
@@ -82,7 +84,7 @@ public class CsvReader {
             String clean = startsFile && value.startsWith(BYTE_ORDER_MARK) ? value.substring(1) : value;
             values.add(clean.strip());
         }
-        return new CsvRow(record.getRecordNumber(), values);
+        return new DataRow(record.getRecordNumber(), values);
     }
 
     private ComparatorException readError(CsvSource source, int rowNumber, Exception e) {
@@ -95,25 +97,25 @@ public class CsvReader {
                 + rowNumber + ". Revisa que las comillas estén bien cerradas y que tengas permiso de lectura.", e);
     }
 
-    private void removeTrailingEmptyRows(List<CsvRow> rows) {
+    private void removeTrailingEmptyRows(List<DataRow> rows) {
         while (!rows.isEmpty() && rows.get(rows.size() - 1).isEmpty()) {
             rows.remove(rows.size() - 1);
         }
     }
 
     /** Only the end of the last value is checked: anywhere else the mark is unexpected data. */
-    private void removeEndOfFileMark(List<CsvRow> rows) {
+    private void removeEndOfFileMark(List<DataRow> rows) {
         if (rows.isEmpty()) {
             return;
         }
-        CsvRow lastRow = rows.remove(rows.size() - 1);
+        DataRow lastRow = rows.remove(rows.size() - 1);
         List<String> values = new ArrayList<>(lastRow.values());
         String lastValue = values.remove(values.size() - 1);
         while (lastValue.endsWith(END_OF_FILE_MARK)) {
             lastValue = lastValue.substring(0, lastValue.length() - 1).strip();
         }
         values.add(lastValue);
-        rows.add(new CsvRow(lastRow.number(), values));
+        rows.add(new DataRow(lastRow.number(), values));
         removeTrailingEmptyRows(rows);
     }
 
@@ -125,20 +127,20 @@ public class CsvReader {
      * A row with missing or extra values could shift columns and hide a difference, so it is an error.
      * If the header ends with an unnamed column, that column is dropped, but only while it has no data.
      */
-    private List<CsvRow> alignToColumns(
-            List<CsvRow> rows, int columnCount, boolean unnamedLastColumn, Path path) {
+    private List<DataRow> alignToColumns(
+            List<DataRow> rows, int columnCount, boolean unnamedLastColumn, Path path) {
         int expectedValues = unnamedLastColumn ? valuesPerRow(rows, columnCount) : columnCount;
-        List<CsvRow> aligned = new ArrayList<>();
-        for (CsvRow row : rows) {
+        List<DataRow> aligned = new ArrayList<>();
+        for (DataRow row : rows) {
             if (row.isEmpty()) {
-                aligned.add(new CsvRow(row.number(), Collections.nCopies(columnCount, "")));
+                aligned.add(new DataRow(row.number(), Collections.nCopies(columnCount, "")));
             } else if (unnamedLastColumn && row.values().size() == columnCount + 1
                     && !row.values().get(columnCount).isEmpty()) {
                 throw new ComparatorException("La fila " + row.number() + " del archivo " + path
                         + " tiene un dato en la columna final, que no tiene nombre en la cabecera."
                         + " Revisa si las columnas están corridas.");
             } else if (row.values().size() == expectedValues) {
-                aligned.add(new CsvRow(row.number(), row.values().subList(0, columnCount)));
+                aligned.add(new DataRow(row.number(), row.values().subList(0, columnCount)));
             } else {
                 throw new ComparatorException("La fila " + row.number() + " del archivo " + path
                         + " no tiene la cantidad de valores esperada (esperados: " + expectedValues
@@ -152,7 +154,7 @@ public class CsvReader {
      * Rows may or may not include the unnamed column of the header, but all must do the same. Otherwise a
      * row that lost a value would look like one without that column.
      */
-    private int valuesPerRow(List<CsvRow> rows, int columnCount) {
+    private int valuesPerRow(List<DataRow> rows, int columnCount) {
         boolean included = rows.stream()
                 .filter(row -> !row.isEmpty())
                 .findFirst()

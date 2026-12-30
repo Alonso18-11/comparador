@@ -1,6 +1,6 @@
 package com.comparador.compare;
 
-import com.comparador.csv.CsvRow;
+import com.comparador.data.DataRow;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -91,7 +91,7 @@ public class RecordComparator {
         List<InvalidAmount> invalid = new ArrayList<>();
         for (String column : columns) {
             int position = index.table().columnIndex(column);
-            for (CsvRow row : index.table().rows()) {
+            for (DataRow row : index.table().rows()) {
                 String value = row.values().get(position);
                 if (isInvalidAmount(value)) {
                     invalid.add(new InvalidAmount(index.keyOf(row), row.number(), column, value));

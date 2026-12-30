@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.comparador.ComparatorException;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -32,12 +34,12 @@ class CsvReaderTest {
     @Test
     @DisplayName("SPEC 8: spaces around values are removed and leading zeros are kept")
     void trimsValuesAndKeepsLeadingZeros() {
-        CsvTable table = reader.read(CsvSource.withDefaults(RESOURCES.resolve("spaces.csv")));
+        DataTable table = reader.read(CsvSource.withDefaults(RESOURCES.resolve("spaces.csv")));
 
         assertEquals(COLUMNS, table.columns());
         assertEquals(List.of(
-                new CsvRow(2, List.of("1", "04172893", "493.25", "")),
-                new CsvRow(3, List.of("2", "31860427", "974.27", "pago parcial"))), table.rows());
+                new DataRow(2, List.of("1", "04172893", "493.25", "")),
+                new DataRow(3, List.of("2", "31860427", "974.27", "pago parcial"))), table.rows());
     }
 
     @Test
@@ -51,7 +53,7 @@ class CsvReaderTest {
     @Test
     @DisplayName("SPEC 14: the configured delimiter is used")
     void readsSemicolonDelimiter() {
-        CsvTable table = reader.read(
+        DataTable table = reader.read(
                 new CsvSource(RESOURCES.resolve("semicolon.csv"), ';', StandardCharsets.UTF_8, true));
 
         assertEquals(COLUMNS, table.columns());
@@ -62,21 +64,21 @@ class CsvReaderTest {
     @Test
     @DisplayName("SPEC 15: empty rows at the end are ignored, but not the ones in the middle")
     void ignoresOnlyTrailingEmptyRows() {
-        CsvTable table = reader.read(CsvSource.withDefaults(RESOURCES.resolve("empty-rows.csv")));
+        DataTable table = reader.read(CsvSource.withDefaults(RESOURCES.resolve("empty-rows.csv")));
 
         assertEquals(List.of(
-                new CsvRow(2, List.of("1", "04172893", "493.25", "")),
-                new CsvRow(3, List.of("", "", "", "")),
-                new CsvRow(4, List.of("3", "31860427", "974.27", ""))), table.rows());
+                new DataRow(2, List.of("1", "04172893", "493.25", "")),
+                new DataRow(3, List.of("", "", "", "")),
+                new DataRow(4, List.of("3", "31860427", "974.27", ""))), table.rows());
     }
 
     @Test
     void namesColumnsByPositionWhenThereIsNoHeader() {
-        CsvTable table = reader.read(
+        DataTable table = reader.read(
                 new CsvSource(RESOURCES.resolve("no-header.csv"), ',', StandardCharsets.UTF_8, false));
 
         assertEquals(List.of("1", "2", "3"), table.columns());
-        assertEquals(new CsvRow(1, List.of("1", "04172893", "493.25")), table.rows().get(0));
+        assertEquals(new DataRow(1, List.of("1", "04172893", "493.25")), table.rows().get(0));
         assertEquals(2, table.rows().size());
     }
 
@@ -138,12 +140,12 @@ class CsvReaderTest {
     }
 
     private void assertAs400FileIsRead(String content) throws IOException {
-        CsvTable table = reader.read(CsvSource.withDefaults(write(content, StandardCharsets.UTF_8)));
+        DataTable table = reader.read(CsvSource.withDefaults(write(content, StandardCharsets.UTF_8)));
 
         assertEquals(COLUMNS, table.columns());
         assertEquals(List.of(
-                new CsvRow(2, List.of("1", "04172893", "493.25", "")),
-                new CsvRow(3, List.of("2", "31860427", "974.27", "pago"))), table.rows());
+                new DataRow(2, List.of("1", "04172893", "493.25", "")),
+                new DataRow(3, List.of("2", "31860427", "974.27", "pago"))), table.rows());
     }
 
     @Test
@@ -176,7 +178,7 @@ class CsvReaderTest {
     void ignoresEndOfFileMarkOnlyAtTheEnd() throws IOException {
         for (String ending : List.of("\n" + END_OF_FILE, END_OF_FILE, "\n" + END_OF_FILE + END_OF_FILE + "\n")) {
             Path file = write("DNI,MONTO\n04172893,493.25" + ending, StandardCharsets.UTF_8);
-            assertEquals(List.of(new CsvRow(2, List.of("04172893", "493.25"))),
+            assertEquals(List.of(new DataRow(2, List.of("04172893", "493.25"))),
                     reader.read(CsvSource.withDefaults(file)).rows());
         }
 
