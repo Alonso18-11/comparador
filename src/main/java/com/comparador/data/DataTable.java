@@ -8,12 +8,17 @@ import java.util.List;
  *
  * @param origin where the data came from, ready to use in a message: "el archivo datos.csv"
  * @param columns header names, or positions ("1", "2", ...) when a file has no header
+ * @param format how its text values are written
  */
-public record DataTable(String origin, List<String> columns, List<DataRow> rows) {
+public record DataTable(String origin, List<String> columns, List<DataRow> rows, ValueFormat format) {
 
     public DataTable {
         columns = List.copyOf(columns);
         rows = List.copyOf(rows);
+    }
+
+    public DataTable(String origin, List<String> columns, List<DataRow> rows) {
+        this(origin, columns, rows, ValueFormat.DEFAULT);
     }
 
     /** Position of a column inside each row. Fails if the name is missing or ambiguous. */

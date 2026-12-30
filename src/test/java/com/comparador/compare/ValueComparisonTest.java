@@ -7,14 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.comparador.ComparatorException;
 import com.comparador.csv.CsvReader;
-import com.comparador.csv.CsvSource;
 import com.comparador.data.DataRow;
 import com.comparador.data.DataTable;
+import com.comparador.data.ValueFormat;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ValueComparisonTest {
@@ -22,6 +23,8 @@ class ValueComparisonTest {
     private static final Path RESOURCES = Path.of("src", "test", "resources", "csv");
     private static final ColumnRule AMOUNT = ColumnRule.amount("MONTO", "MONTO", ColumnRule.DEFAULT_TOLERANCE);
     private static final ColumnRule TEXT = ColumnRule.text("MONTO", "MONTO");
+
+    private static final ValueFormat THOUSANDS = new ValueFormat(true);
 
     private final KeyIndexer indexer = new KeyIndexer();
     private final RecordComparator comparator = new RecordComparator();
@@ -103,6 +106,59 @@ class ValueComparisonTest {
         assertEquals(1, result.invalidAmountsRight().size());
     }
 
+    @ParameterizedTest
+    @DisplayName("SPEC 47: with thousandsSeparator, an amount with commas equals the same amount without them")
+    @CsvSource(delimiter = '|', textBlock = """
+            1,200.35      | 1200.35
+            1200.35       | 1200.35
+            -1,200.35     | -1200.35
+            12,345,678.90 | 12345678.9
+            1,200         | 1200
+            """)
+    void acceptsThousandsSeparatorWhenConfigured(String left, String right) {
+        ComparisonResult result = comparator.compare(
+                index("1", left, THOUSANDS), index("1", right, ValueFormat.DEFAULT), List.of(AMOUNT));
+
+        assertTrue(result.matches());
+    }
+
+    @Test
+    void stillFindsDifferencesWithThousandsSeparator() {
+        ComparisonResult result = comparator.compare(
+                index("1", "1,200.35", THOUSANDS), index("1", "1,200.53", THOUSANDS), List.of(AMOUNT));
+
+        assertEquals(List.of(new ValueDifference(key("1"), AMOUNT, "1,200.35", "1,200.53")), result.differences());
+    }
+
+    @Test
+    @DisplayName("SPEC 47: the separator is accepted only in the side that configures it")
+    void rejectsThousandsSeparatorInTheOtherSide() {
+        ComparisonResult result = comparator.compare(
+                index("1", "1,200.35", THOUSANDS), index("1", "1,200.35", ValueFormat.DEFAULT), List.of(AMOUNT));
+
+        assertEquals(List.of(), result.invalidAmountsLeft());
+        assertEquals(List.of(new InvalidAmount(key("1"), 2, "MONTO", "1,200.35")), result.invalidAmountsRight());
+        assertFalse(result.matches());
+    }
+
+    @ParameterizedTest
+    @DisplayName("SPEC 48: badly grouped amounts or with other text are invalid even with thousandsSeparator")
+    @ValueSource(strings = {"12,00.35", "736,20", "S/ 1200.35", "S/ 1,200.35", "1234,567.00", "1,200,35",
+        ",200.35", "0,123", "1.200,35", "1,200.35-"})
+    void rejectsWrongGroupsEvenWithThousandsSeparator(String value) {
+        ComparisonResult result = comparator.compare(
+                index("1", value, THOUSANDS), index("1", value, THOUSANDS), List.of(AMOUNT));
+
+        assertEquals(List.of(new InvalidAmount(key("1"), 2, "MONTO", value)), result.invalidAmountsLeft());
+        assertFalse(result.matches());
+    }
+
+    @Test
+    void thousandsSeparatorDoesNotChangeTextColumns() {
+        assertFalse(comparator.compare(
+                index("1", "1,200.35", THOUSANDS), index("1", "1200.35", THOUSANDS), List.of(TEXT)).matches());
+    }
+
     @Test
     void reportsInvalidAmountOfRecordInOnlyOneFile() {
         ComparisonResult result = comparator.compare(
@@ -147,14 +203,18 @@ class ValueComparisonTest {
     }
 
     private KeyIndex index(String dni, String amount) {
+        return index(dni, amount, ValueFormat.DEFAULT);
+    }
+
+    private KeyIndex index(String dni, String amount, ValueFormat format) {
         DataTable table = new DataTable("el archivo test.csv", List.of("DNI", "MONTO"),
-                List.of(new DataRow(2, List.of(dni, amount))));
+                List.of(new DataRow(2, List.of(dni, amount))), format);
         return indexer.index(table, List.of("DNI"));
     }
 
     private KeyIndex file(String name, String keyColumn) {
         return indexer.index(
-                new CsvReader().read(CsvSource.withDefaults(RESOURCES.resolve(name))), List.of(keyColumn));
+                new CsvReader().read(com.comparador.csv.CsvSource.withDefaults(RESOURCES.resolve(name))), List.of(keyColumn));
     }
 
     private static RecordKey key(String value) {

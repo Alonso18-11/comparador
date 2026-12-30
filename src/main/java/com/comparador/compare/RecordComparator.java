@@ -1,6 +1,7 @@
 package com.comparador.compare;
 
 import com.comparador.data.DataRow;
+import com.comparador.data.ValueFormat;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,7 +52,7 @@ public class RecordComparator {
             for (RecordKey key : keys) {
                 String leftValue = left.uniqueRows().get(key).values().get(leftPosition);
                 String rightValue = right.uniqueRows().get(key).values().get(rightPosition);
-                if (differ(leftValue, rightValue, rule)) {
+                if (differ(leftValue, left.table().format(), rightValue, right.table().format(), rule)) {
                     differences.add(new ValueDifference(key, rule, leftValue, rightValue));
                 }
             }
@@ -59,18 +60,19 @@ public class RecordComparator {
         return List.copyOf(differences);
     }
 
-    private boolean differ(String left, String right, ColumnRule rule) {
+    private boolean differ(
+            String left, ValueFormat leftFormat, String right, ValueFormat rightFormat, ColumnRule rule) {
         if (left.equals(right)) {
             return false;
         }
         if (rule.type() == ColumnRule.Type.TEXT) {
             return true;
         }
-        if (isInvalidAmount(left) || isInvalidAmount(right)) {
+        if (isInvalidAmount(left, leftFormat) || isInvalidAmount(right, rightFormat)) {
             return false; // reported by findInvalidAmounts, not as a difference
         }
-        Optional<BigDecimal> leftAmount = Amounts.parse(left);
-        Optional<BigDecimal> rightAmount = Amounts.parse(right);
+        Optional<BigDecimal> leftAmount = Amounts.parse(left, leftFormat);
+        Optional<BigDecimal> rightAmount = Amounts.parse(right, rightFormat);
         if (leftAmount.isEmpty() || rightAmount.isEmpty()) {
             return true; // one side is empty and the other has an amount
         }
@@ -93,7 +95,7 @@ public class RecordComparator {
             int position = index.table().columnIndex(column);
             for (DataRow row : index.table().rows()) {
                 String value = row.values().get(position);
-                if (isInvalidAmount(value)) {
+                if (isInvalidAmount(value, index.table().format())) {
                     invalid.add(new InvalidAmount(index.keyOf(row), row.number(), column, value));
                 }
             }
@@ -102,7 +104,7 @@ public class RecordComparator {
     }
 
     /** An empty value is a missing amount, not an invalid one. */
-    private boolean isInvalidAmount(String value) {
-        return !value.isEmpty() && Amounts.parse(value).isEmpty();
+    private boolean isInvalidAmount(String value, ValueFormat format) {
+        return !value.isEmpty() && Amounts.parse(value, format).isEmpty();
     }
 }

@@ -25,7 +25,7 @@ class TotalsCalculator {
         int position = table.columnIndex(column);
         BigDecimal sum = BigDecimal.ZERO;
         for (DataRow row : table.rows()) {
-            sum = sum.add(Amounts.parse(row.values().get(position)).orElse(BigDecimal.ZERO));
+            sum = sum.add(Amounts.parse(row.values().get(position), table.format()).orElse(BigDecimal.ZERO));
         }
         return sum;
     }

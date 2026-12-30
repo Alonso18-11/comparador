@@ -122,6 +122,7 @@ left:
   delimiter: ","          # opcional, por defecto coma
   encoding: "UTF-8"       # opcional, por defecto UTF-8
   header: true            # opcional; con false, las columnas se llaman "1", "2", "3"...
+  thousandsSeparator: "," # opcional: acepta montos como 1,234.50 en este lado
 right:
   path: "data/original.csv"
 key:                      # columnas que identifican el registro

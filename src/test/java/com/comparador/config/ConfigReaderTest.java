@@ -10,6 +10,8 @@ import com.comparador.FileComparison;
 import com.comparador.compare.ColumnRule;
 import com.comparador.compare.TotalColumns;
 import com.comparador.csv.CsvSource;
+import com.comparador.data.FormattedSource;
+import com.comparador.data.ValueFormat;
 import com.comparador.query.QuerySource;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -180,6 +182,24 @@ class ConfigReaderTest {
     void acceptsExplicitCsvType() throws IOException {
         assertEquals(CsvSource.withDefaults(Path.of("left.csv")),
                 reader.read(write(MINIMAL.replace("path: left.csv", "type: csv\n  path: left.csv"))).left());
+    }
+
+    @Test
+    void readsThousandsSeparatorOfAnySource() throws IOException {
+        ComparisonConfig config = reader.read(write(QUERY
+                .replace("path: left.csv", "path: left.csv\n  thousandsSeparator: \",\"")
+                .replace("user: qa", "user: qa\n  thousandsSeparator: \",\"")));
+
+        assertEquals(new FormattedSource(CsvSource.withDefaults(Path.of("left.csv")), new ValueFormat(true)),
+                config.left());
+        assertEquals(new FormattedSource(new QuerySource("jdbc:h2:mem:practica;MODE=DB2", "qa", "clave-inventada",
+                Path.of("cuotas.sql")), new ValueFormat(true)), config.right());
+    }
+
+    @Test
+    void rejectsOtherThousandsSeparators() throws IOException {
+        assertTrue(errorFor(write(MINIMAL.replace("path: left.csv", "path: left.csv\n  thousandsSeparator: \".\"")))
+                .contains("'left.thousandsSeparator' solo admite la coma"));
     }
 
     @Test

@@ -126,6 +126,20 @@ class MainTest {
     }
 
     @Test
+    @DisplayName("SPEC 47: thousandsSeparator set in the YAML is used to compare and to add up")
+    void usesThousandsSeparatorFromConfig() throws IOException {
+        write("left.csv", "DNI,MONTO\n04172893,\"1,200.35\"\n31860427,974.27\n");
+        write("right.csv", "DNI,MONTO\n04172893,1200.35\n31860427,974.27\n");
+        String config = config().replace("left.csv\"", "left.csv\"\n  thousandsSeparator: \",\"");
+
+        assertEquals(0, run(write("config.yml", config).toString()), text(err));
+
+        // 1200.35 + 974.27 = 2174.62
+        assertTrue(summary().matches("(?s).*Suma de montos +2174\\.62 +2174\\.62\\R.*"), summary());
+        assertTrue(summary().contains("left.csv"), summary());
+    }
+
+    @Test
     @DisplayName("SPEC 25: an AS/400 file matches the same data in a plain CSV")
     void as400FileMatchesPlainFile() throws IOException {
         String as400 = "DNI      , MONTO     ,\r\n"

@@ -5,7 +5,9 @@ import com.comparador.compare.Amounts;
 import com.comparador.compare.ColumnRule;
 import com.comparador.compare.TotalColumns;
 import com.comparador.csv.CsvSource;
+import com.comparador.data.FormattedSource;
 import com.comparador.data.TableSource;
+import com.comparador.data.ValueFormat;
 import com.comparador.query.QuerySource;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -26,8 +28,10 @@ import org.yaml.snakeyaml.error.YAMLException;
 public class ConfigReader {
 
     private static final Set<String> SIDES = Set.of("left", "right");
-    private static final Set<String> CSV_OPTIONS = Set.of("type", "path", "delimiter", "encoding", "header");
-    private static final Set<String> QUERY_OPTIONS = Set.of("type", "url", "user", "passwordEnv", "queryFile");
+    private static final Set<String> CSV_OPTIONS =
+            Set.of("type", "path", "delimiter", "encoding", "header", "thousandsSeparator");
+    private static final Set<String> QUERY_OPTIONS =
+            Set.of("type", "url", "user", "passwordEnv", "queryFile", "thousandsSeparator");
 
     /** Forms such as ";PASSWORD=secret" and "//user:secret@server". */
     private static final Pattern PASSWORD_IN_URL =
@@ -96,11 +100,21 @@ public class ConfigReader {
 
     private TableSource readSource(ConfigSection root, String side) {
         ConfigSection source = root.requiredSection(side);
-        return switch (source.text("type").orElse("csv")) {
+        TableSource table = switch (source.text("type").orElse("csv")) {
             case "csv" -> readCsvSource(source.allowOnly(CSV_OPTIONS));
             case "query" -> readQuerySource(source);
             default -> throw source.error("type", "debe ser csv o query.");
         };
+        ValueFormat format = readFormat(source);
+        return format.equals(ValueFormat.DEFAULT) ? table : new FormattedSource(table, format);
+    }
+
+    private ValueFormat readFormat(ConfigSection source) {
+        Optional<String> separator = source.text("thousandsSeparator");
+        if (separator.isPresent() && !separator.get().equals(",")) {
+            throw source.error("thousandsSeparator", "solo admite la coma: \",\".");
+        }
+        return new ValueFormat(separator.isPresent());
     }
 
     private QuerySource readQuerySource(ConfigSection source) {
