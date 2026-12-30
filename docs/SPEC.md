@@ -20,7 +20,8 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 | 4 | Filas que no son registros, totales de varias columnas y resultado en Excel | **Terminada** (sección 10) |
 | 5 | Generar la configuración, CSV irregulares, valores equivalentes y varias hojas | **Terminada** (sección 11) |
 | 6 | Ceros iniciales perdidos, fechas en la clave y mejoras de `init` | **Terminada** (sección 12) |
-| 7 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
+| 7 | Interfaz de escritorio en JavaFX, solo con archivos | **Hacer ahora** (sección 13) |
+| 8 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
 
@@ -665,3 +666,92 @@ Un título puede ocupar dos celdas, como `Fecha:` y `05/03/2026`, y parecer un r
 - Aceptar como iguales dos identificadores que se diferencian en los ceros iniciales, o completarlos.
 - Fechas en orden año-día-mes. `2026-05-03` siempre es 3 de mayo.
 - Comparar como fecha una columna de la clave si el otro lado la tiene como otro tipo de dato.
+
+## 13. Etapa 7 — Interfaz de escritorio
+
+El diseño, los textos y los colores están en [ui/UI.md](ui/UI.md) y en las imágenes de `ui/pantallas/`. Esta sección dice cómo se une con el motor y qué cambia respecto a ese diseño. Si se contradicen, vale esta sección.
+
+### 13.1 Reglas
+
+- La interfaz no repite ni cambia ninguna regla de comparación: arma una `ComparisonConfig`, ejecuta el motor y muestra su `ComparisonResult`.
+- La línea de comandos sigue igual: mismos comandos, mensajes, archivos y códigos de salida. `comparador.jar` no incluye JavaFX.
+- La interfaz se empaqueta aparte y se abre con `java -jar target/comparador-ui.jar`. Incluye las librerías del sistema operativo donde se compila.
+- La lógica de cada pantalla está en clases sin JavaFX, con sus pruebas JUnit.
+
+### 13.2 Cambios en el motor
+
+Ninguno cambia el resultado de una comparación.
+
+| Cambio | Por qué |
+|---|---|
+| Una clase pública en `draft` que entrega la propuesta como datos | Hoy solo se obtiene como texto de un `.yml` |
+| Listar las hojas de un Excel y proponer con varias a la vez | Hoy `init` se detiene si hay más de una. Desde la consola seguirá igual |
+| Entregar qué registros perdieron ceros, no solo cuántos | Para `Ver cuáles` |
+| Sugerir parejas entre las columnas que quedaron sin comparar | Hoy solo se listan (13.3) |
+| Avisar qué parte de la comparación está en curso | Para mostrar las etapas de la pantalla 3 |
+| Guardar el Excel de resultado en un archivo elegido | Hoy se guarda junto al `.csv` y al `.txt`, con nombre automático |
+| Escribir una `ComparisonConfig` como `.yml` | Para `Guardar configuración` |
+| Hacer pública la nota de cuando solo difieren las sumas | Para no escribirla dos veces |
+
+### 13.3 Parejas sugeridas
+
+- Se sugiere una pareja entre dos columnas sin comparar si, en los registros con la misma clave, a cada valor de un lado le corresponde siempre el mismo del otro: `PAGADO` con `PAG`, `PENDIENTE` con `PEN`. Debe haber entre 2 y 20 valores distintos, y cumplirse en al menos el 95 % de los registros.
+- También si el nombre de una es el comienzo del nombre de la otra, con al menos tres letras: `EST` y `ESTADO`.
+- Nunca se agrega sola: es un aviso, y no se compara hasta que la persona acepte. Al aceptarla, sus valores equivalentes se proponen en la lista, a la vista, para que la persona los revise.
+- Una columna sin pareja posible también se informa: "CLIENTE no se va a comparar".
+
+### 13.4 Diferencias con el diseño
+
+- **Fila que no parece un registro.** El motor ignora filas por el texto con el que empiezan, no por su número. Al ignorarla se usa el texto completo de su primera celda. El aviso muestra ese texto y cuántas filas se van a ignorar: "Se ignorarán 3 filas que empiezan con 'Elaborado por QA'". Si algún registro empieza igual, no se ofrece ignorarla y se explica. Las filas con el mismo texto se preguntan juntas. Sin respuesta, la fila se incluye: nunca se ignora sin decirlo.
+- **Subtotales y totales.** `init` ya los ignora. La pantalla 2 lo informa con la cantidad de filas, y el resumen del resultado muestra "Filas ignoradas".
+- **Fechas ambiguas.** Es un punto más por revisar: "Las fechas de la izquierda se pueden leer de dos formas", con `Día/mes` y `Mes/día`. Sin respuesta se usa día/mes, y la pantalla de resultado lo dice: "Las fechas de la izquierda se leyeron como día/mes, sin confirmar".
+- **Clave.** La tabla tiene además `Tipo` (Texto o Fecha), `Quitar` y `Agregar fila`. Sin ellos no se podría completar una clave.
+- **Valores equivalentes.** La lista tiene además la columna del reporte a la que pertenecen, porque en el motor son de una sola columna. Una lista común podría aceptar en una columna algo que ahí es un error, y dar un `CUADRA` falso. Los pares con un valor en común forman un solo grupo.
+- **Errores.** Los que impiden abrir el archivo (dañado, con contraseña, `.xls`, vacío) salen en la pantalla 1, al elegirlo. Una fila con otra cantidad de valores se descubre al comparar: ese mensaje se muestra arriba en la pantalla 2, sin perder lo hecho.
+- **Fila en la tabla de problemas.** Se muestra siempre que se conozca, también en diferencias y ceros perdidos, aunque la imagen tenga una raya. Una clave duplicada muestra todas sus filas.
+- **Sumas.** Se suman todas las columnas de tipo Monto. Si se abrió una configuración con otros `totals`, se respetan mientras no se cambien las columnas de monto.
+- **Guardar.** Nunca se reemplaza un archivo existente, como en la consola. Windows puede preguntar antes si se quiere reemplazar: aunque se responda que sí, no se guarda, y el mensaje explica que hay que elegir otro nombre. El nombre propuesto lleva fecha y hora.
+- **Configuración guardada.** Usa rutas completas, para que funcione desde cualquier carpeta, y propone un nombre terminado en `.local.yml`, que Git ignora.
+- **Opciones que la interfaz no muestra** (separador, codificación, cabecera, primera fila, `totalLabel`): se conservan al abrir y guardar una configuración. Para corregirlas se edita el `.yml`.
+
+### 13.5 Casos que deben probarse (JUnit, sin abrir ventanas)
+
+| # | Caso | Esperado |
+|---|---|---|
+| 117 | Aceptación con los archivos de cobranzas (UI.md, sección 6) | Los mismos números que por consola |
+| 118 | Dos archivos iguales | CUADRA y 0 problemas |
+| 119 | Registro con cero perdido y monto distinto | Dos filas en la tabla |
+| 120 | Clave duplicada, clave vacía, monto inválido y fecha inválida | Cada uno en su grupo, que solo aparece si hay alguno |
+| 121 | Solo difieren las sumas | NO CUADRA, tabla vacía y la nota de la consola |
+| 122 | Filtro y búsqueda combinados | Solo las filas que cumplen los dos |
+| 123 | Cambiar un archivo o la propuesta después de comparar | El resultado deja de estar disponible |
+| 124 | Error al abrir un lado: dañado, con contraseña, `.xls` o vacío | Sale en la pantalla 1 y el otro lado se conserva |
+| 125 | Excel con varias hojas: una, dos o ninguna elegida | Se leen las elegidas; con ninguna no se continúa |
+| 126 | Configuración guardada desde la interfaz | La consola da el mismo resultado |
+| 127 | Cancelar y que el resultado llegue tarde | Se descarta |
+| 128 | `ESTADO` y `EST` con valores distintos; columnas sin relación | Sugiere la pareja y sus equivalentes; no sugiere nada |
+| 129 | Ignorar filas dudosas; una cuyo texto también inicia un registro | El aviso muestra el texto y la cantidad; en el segundo caso no se ofrece y se explica |
+| 130 | Fila dudosa sin responder, con otra cantidad de valores | Error al comparar, con lo hecho intacto |
+| 131 | Fechas ambiguas en los dos lados | Se pregunta el orden y se usa el elegido; sin respuesta, día/mes, y el resultado lo dice |
+| 132 | Equivalentes de una columna, con el mismo valor en otra | Solo se aplican en la suya |
+| 133 | Propuesta incompleta: sin clave, fila a medias, columna repetida o tolerancia no numérica | No compara y dice qué corregir |
+| 134 | Abrir una configuración con query, o con un archivo que ya no está | Lo explica; en el segundo caso deja elegir otro |
+| 135 | Abrir y guardar una configuración con opciones que la interfaz no muestra | Se conservan |
+| 136 | Guardar con el nombre de un archivo que existe | No se reemplaza, y el mensaje explica por qué |
+
+Además, todas las pruebas anteriores siguen pasando.
+
+### 13.6 Orden de trabajo
+
+1. Dependencia, ventana con las tres pestañas, estilo y archivo ejecutable.
+2. Pantalla 1: elegir archivos y hojas, leer en segundo plano y mostrar errores (casos 124 y 125).
+3. Pantalla 2, en dos partes: primero lo que necesita del motor, con sus pruebas, y después la pantalla (casos 128, 129 y 131 a 133).
+4. Comparación en curso y pantalla 3 (casos 117 a 123, 127 y 130).
+5. Guardar Excel, guardar y abrir configuración (casos 126 y 134 a 136).
+6. Revisión a 1024 x 700 y con teclado, y README.
+
+### 13.7 Fuera de alcance (etapa 7)
+
+- Instalador `.exe`, queries desde la interfaz, tema oscuro y otros idiomas.
+- Historial de comparaciones y archivos recientes.
+- Porcentaje de avance: el motor no lo puede informar, y no se inventa.
