@@ -43,6 +43,18 @@ java -jar target/comparador.jar mi-config.yml
 
 Las rutas relativas parten de la carpeta donde se ejecuta el comando.
 
+### Generar la configuración
+
+No hace falta escribirla desde cero. `init` lee los dos archivos, CSV o `.xlsx`, y escribe un borrador:
+
+```
+java -jar target/comparador.jar init reporte.xlsx original.csv mi-config.yml
+```
+
+Detecta el formato de cada archivo, dónde empieza la tabla, los subtotales, la clave, las columnas que se corresponden y su tipo. Usa solo reglas y no envía nada fuera del equipo.
+
+**Revisa el borrador antes de comparar**, sobre todo la clave: los comentarios indican lo que no es seguro. Si un Excel tiene varias hojas, elige una con `reporte.xlsx#Hoja`. Nunca sobrescribe un archivo.
+
 ## Ejemplo: CSV contra CSV
 
 La carpeta `examples/` trae dos archivos inventados. El derecho tiene a propósito un registro de menos, uno de más y un monto con dos dígitos invertidos:

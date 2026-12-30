@@ -32,7 +32,7 @@ public final class Dates {
     }
 
     /** Empty result if the text is not a date in the expected format, or if that day does not exist. */
-    Optional<LocalDate> parse(String text) {
+    public Optional<LocalDate> parse(String text) {
         Matcher withTime = WITH_TIME.matcher(text);
         String date = withTime.matches() ? withTime.group(1) : text;
         try {

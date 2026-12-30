@@ -25,7 +25,7 @@ public final class Amounts {
     }
 
     /** Also accepts thousands separators, but only if that side is configured to have them. */
-    static Optional<BigDecimal> parse(String text, ValueFormat format) {
+    public static Optional<BigDecimal> parse(String text, ValueFormat format) {
         boolean grouped = format.thousandsSeparator() && WITH_THOUSANDS.matcher(text).matches();
         return parse(grouped ? text.replace(",", "") : text);
     }

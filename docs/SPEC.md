@@ -485,9 +485,13 @@ Lo que detecta de cada archivo, leyendo todas sus filas:
 Cómo propone las columnas:
 
 - **Clave:** la menor combinación de columnas, hasta tres, que no está vacía, casi no se repite y tiene más valores en común entre los dos lados. "Casi" significa hasta un 5 % de claves repetidas, o una sola en archivos pequeños: un duplicado puede ser justo el error que se busca. Si hay repetidas, un comentario lo advierte.
-- Una columna que solo numera las filas (1, 2, 3...) nunca se propone como clave, porque coincide aunque los registros sean otros.
-- **Columnas a comparar:** primero empareja las que se llaman igual, sin distinguir mayúsculas, tildes, espacios ni signos. Después, las que tienen el mismo valor en al menos el 80 % de las claves en común. Un comentario indica cuáles se emparejaron por sus valores.
+- Si la misma clave se repite en los **dos** lados, lo más probable es que falte una columna, como el número de cuota. En ese caso prefiere una combinación mayor que no se repita.
+- Una clave es confiable si al menos la mitad de sus valores están en los dos lados. Una columna de montos nunca se propone como clave.
+- Una columna que solo numera las filas (1, 2, 3...) nunca se propone como clave, porque coincide aunque los registros sean otros. Tampoco se propone para comparar, y un comentario lo indica.
+- **Columnas a comparar:** primero empareja las que se llaman igual, sin distinguir mayúsculas, tildes, espacios ni signos. Después, las que tienen el mismo valor en al menos el 80 % de las claves en común. Un comentario indica cuáles se emparejaron por sus valores. En archivos grandes basta con 5 000 claves repartidas por todo el archivo.
 - **Tipo:** `amount` o `date` si al menos el 95 % de los valores lo son. Un número con ceros iniciales, o una columna que solo tiene enteros, se propone como `text`, que es lo más estricto.
+- **Formato de los montos:** `thousandsSeparator` en el lado que tenga montos como `1,301.90`.
+- **Formato de las fechas:** `dateFormat` en el lado que tenga fechas de texto, según el formato que lea más valores. Si podrían ser día/mes o mes/día, propone día/mes y un comentario lo advierte.
 - **Totales:** todas las columnas `amount`.
 - Las columnas sin pareja se listan en un comentario, para que no queden sin comparar sin que se note.
 
@@ -552,7 +556,7 @@ left:
 | 86 | Columna sin pareja | Aparece en un comentario |
 | 87 | Columnas de montos, fechas, enteros y códigos con ceros iniciales | `amount`, `date`, `text` y `text` |
 | 88 | Contenido del borrador | No tiene valores de los registros |
-| 89 | Borrador generado con los ejemplos y ejecutado sin cambios | Encuentra las mismas diferencias que la configuración escrita a mano |
+| 89 | Borrador generado con los CSV de ejemplo, sin cambios, y con el reporte por agencias, agregando a `skipRows` lo que indica el comentario | Encuentra las mismas diferencias que la configuración escrita a mano |
 | 90 | El archivo de salida ya existe, o un Excel con varias hojas sin indicar cuál | Error, código de salida 2, y el archivo anterior no cambia |
 | 91 | `VIG` contra `VIGENTE`, con `equivalents` y sin él | Con él, iguales y contados en el resumen; sin él, diferencia |
 | 92 | Valor fuera de los grupos, y `Vig` contra `VIG` | Diferencia |
@@ -562,12 +566,15 @@ left:
 | 96 | La misma clave en dos hojas | Clave duplicada, con las filas `Enero!5` y `Febrero!9` |
 | 97 | `sheets: "*"` con una hoja oculta y una de gráfico | Lee la oculta y omite el gráfico |
 | 98 | `sheet` y `sheets` juntos, o una hoja que no existe | Error de configuración, código de salida 2 |
+| 99 | `init` con montos como `1,301.90` | Propone `thousandsSeparator` solo en ese lado, y la columna como `amount` |
+| 100 | `init` con fechas `5/3/2026`, `03/25/2026` y todas ambiguas | Propone `d/M/yyyy`, `MM/dd/yyyy`, y `dd/MM/yyyy` con una advertencia |
+| 101 | `init` con una clave que se repite en los dos lados | Propone una combinación mayor |
 
 ### 11.6 Orden de trabajo
 
 1. CSV irregulares (casos 76 a 79).
 2. `init`: formato, tabla y filas que no son registros (casos 80, 81, 88 y 90).
-3. `init`: clave, columnas y tipos (casos 82 a 87 y 89).
+3. `init`: clave, columnas y tipos (casos 82 a 87, 89 y 99 a 101).
 4. Valores equivalentes (casos 91 a 93).
 5. Varias hojas (casos 94 a 98).
 6. Ejemplo y README.

@@ -66,9 +66,11 @@ public final class Main {
     }
 
     private static void writeDraft(String left, String right, Path output, PrintStream out) {
-        new DraftGenerator().generate(left, right, output);
+        boolean keyFound = new DraftGenerator().generate(left, right, output);
         out.println("Borrador: " + output);
-        out.println("Revísalo antes de comparar. Falta completar la clave en 'key'.");
+        out.println(keyFound
+                ? "Revísalo antes de comparar, sobre todo la clave."
+                : "No se encontró una clave confiable. Complétala en 'key' antes de comparar.");
     }
 
     private static Path configPath(String text) {

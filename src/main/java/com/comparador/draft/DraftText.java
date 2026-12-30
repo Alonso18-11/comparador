@@ -1,7 +1,9 @@
 package com.comparador.draft;
 
+import com.comparador.compare.ColumnRule;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 /** Text of the draft. It never includes values of the records, only options and row numbers. */
@@ -9,22 +11,78 @@ class DraftText {
 
     private static final int MAX_ROWS_SHOWN = 10;
 
-    String create(FileLayout left, FileLayout right) {
+    String create(FileLayout left, FileLayout right, Proposal proposal) {
         List<String> lines = new ArrayList<>();
         lines.add("# Borrador generado con init. Revísalo antes de comparar, sobre todo la clave.");
         lines.add("name: " + quote(nameOf(left) + " contra " + nameOf(right)));
-        addSide(lines, "left", left);
-        addSide(lines, "right", right);
-        lines.add("key:                      # completa las columnas que identifican cada registro");
-        lines.add("  left: []");
-        lines.add("  right: []");
+        addSide(lines, "left", left, proposal.left());
+        addSide(lines, "right", right, proposal.right());
+        addKey(lines, proposal);
+        addMatches(lines, proposal);
         lines.add("report:");
         lines.add("  path: \"reports/\"");
         lines.add("  excel: false            # con true se agrega un Excel con todos los registros");
         return String.join("\n", lines) + "\n";
     }
 
-    private void addSide(List<String> lines, String side, FileLayout layout) {
+    private void addKey(List<String> lines, Proposal proposal) {
+        if (proposal.key().isEmpty()) {
+            lines.add("# No se encontró una clave confiable. Completa las columnas que identifican cada registro.");
+        }
+        int left = proposal.left().repeatedKeys();
+        int right = proposal.right().repeatedKeys();
+        if (left + right > 0) {
+            lines.add("# Claves repetidas: " + left + " en la izquierda y " + right + " en la derecha.");
+            lines.add("# Revisa si es un error de los datos o si a la clave le falta una columna.");
+        }
+        lines.add("key:");
+        lines.add("  left: " + list(proposal.key().stream()
+                .map(pair -> proposal.left().columns().get(pair.left())).toList()));
+        lines.add("  right: " + list(proposal.key().stream()
+                .map(pair -> proposal.right().columns().get(pair.right())).toList()));
+    }
+
+    private void addMatches(List<String> lines, Proposal proposal) {
+        addNames(lines, "Solo numeran las filas, no se comparan", proposal.left().numbering(),
+                proposal.right().numbering());
+        addNames(lines, "Sin pareja, no se comparan", proposal.left().unmatched(), proposal.right().unmatched());
+        if (!proposal.matches().isEmpty()) {
+            lines.add("compare:");
+        }
+        for (Proposal.Match match : proposal.matches()) {
+            if (match.byValues()) {
+                lines.add("  # Se llaman distinto: se emparejaron por sus valores.");
+            }
+            addColumns(lines, proposal, match);
+            lines.add("    type: " + match.type().name().toLowerCase(Locale.ROOT));
+            if (match.type() == ColumnRule.Type.AMOUNT) {
+                lines.add("    tolerance: " + ColumnRule.DEFAULT_TOLERANCE.toPlainString());
+            }
+        }
+        List<Proposal.Match> amounts = proposal.matches().stream()
+                .filter(match -> match.type() == ColumnRule.Type.AMOUNT).toList();
+        if (!amounts.isEmpty()) {
+            lines.add("totals:");
+            amounts.forEach(match -> addColumns(lines, proposal, match));
+        }
+    }
+
+    private void addColumns(List<String> lines, Proposal proposal, Proposal.Match match) {
+        lines.add("  - left: " + quote(proposal.left().columns().get(match.columns().left())));
+        lines.add("    right: " + quote(proposal.right().columns().get(match.columns().right())));
+    }
+
+    private void addNames(List<String> lines, String title, List<String> left, List<String> right) {
+        if (!left.isEmpty() || !right.isEmpty()) {
+            lines.add("# " + title + ". Izquierda: " + list(left) + ". Derecha: " + list(right) + ".");
+        }
+    }
+
+    private String list(List<String> names) {
+        return "[" + names.stream().map(this::quote).collect(Collectors.joining(", ")) + "]";
+    }
+
+    private void addSide(List<String> lines, String side, FileLayout layout, Proposal.Side proposal) {
         lines.add(side + ":");
         lines.add("  type: " + (layout.csv().isPresent() ? "csv" : "excel"));
         lines.add("  path: " + quote(layout.path().toString().replace('\\', '/')));
@@ -39,9 +97,15 @@ class DraftText {
         if (!layout.totalRows().isEmpty()) {
             layout.totalRows().forEach((label, rows) ->
                     lines.add("  # Empiezan con " + label + ": " + describe(rows) + "."));
-            lines.add("  skipRows: [" + layout.totalRows().keySet().stream()
-                    .map(this::quote).collect(Collectors.joining(", ")) + "]");
+            lines.add("  skipRows: " + list(List.copyOf(layout.totalRows().keySet())));
         }
+        if (proposal.formats().thousandsSeparator()) {
+            lines.add("  thousandsSeparator: \",\"");
+        }
+        if (proposal.formats().ambiguousDates()) {
+            lines.add("  # Sus fechas también se podrían leer como mes/día. Revisa cuál es el orden correcto.");
+        }
+        proposal.formats().dateFormat().ifPresent(format -> lines.add("  dateFormat: " + quote(format)));
         if (!layout.doubtfulRows().isEmpty()) {
             lines.add("  # No parecen registros: " + describe(layout.doubtfulRows()) + ".");
             lines.add("  # Si no lo son, agrega a skipRows el texto con el que empiezan.");
@@ -59,6 +123,7 @@ class DraftText {
     }
 
     private String quote(String text) {
-        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\t", "\\t") + "\"";
+        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\t", "\\t")
+                .replaceAll("[\r\n]+", " ") + "\"";
     }
 }

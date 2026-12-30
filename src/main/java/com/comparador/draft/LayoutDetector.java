@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import org.apache.poi.poifs.filesystem.FileMagic;
 
 /** Finds out how a file is organized. It only suggests: a person reviews the result before comparing. */
@@ -147,15 +148,24 @@ class LayoutDetector {
 
         Map<String, List<Long>> totals = new LinkedHashMap<>();
         List<Long> doubtful = new ArrayList<>();
+        List<DataRow> records = new ArrayList<>();
         for (DataRow row : rows.subList(header >= 0 ? start + 1 : start, rows.size())) {
             Optional<String> label = totalLabel(row);
             if (label.isPresent()) {
                 totals.computeIfAbsent(label.get(), key -> new ArrayList<>()).add(row.number());
             } else if (isDoubtful(row, usualValues, usualSize)) {
                 doubtful.add(row.number());
+            } else {
+                records.add(row);
             }
         }
-        return new FileLayout(path, csv, sheet, rows.get(start).number(), header >= 0, totals, doubtful);
+        return new FileLayout(path, csv, sheet, rows.get(start).number(), header >= 0, totals, doubtful,
+                header >= 0 ? rows.get(start).values() : positions(records), records);
+    }
+
+    private List<String> positions(List<DataRow> records) {
+        int widest = records.stream().mapToInt(row -> row.values().size()).max().orElse(0);
+        return IntStream.rangeClosed(1, widest).mapToObj(String::valueOf).toList();
     }
 
     /** Titles have fewer values than the records. Without any row that looks like one, the table has no data. */

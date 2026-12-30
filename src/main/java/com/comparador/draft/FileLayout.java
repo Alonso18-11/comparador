@@ -1,5 +1,6 @@
 package com.comparador.draft;
 
+import com.comparador.data.DataRow;
 import java.nio.charset.Charset;
 import java.nio.file.Path;
 import java.util.List;
@@ -15,10 +16,13 @@ import java.util.Optional;
  * @param header true if that row has the column names
  * @param totalRows numbers of the rows that start with each label of totals
  * @param doubtfulRows numbers of other rows that do not look like records
+ * @param columns names of the columns, or their positions if there is no header
+ * @param records rows of the table, without totals or doubtful ones
  */
 record FileLayout(
         Path path, Optional<CsvFormat> csv, Optional<String> sheet, long firstRow, boolean header,
-        Map<String, List<Long>> totalRows, List<Long> doubtfulRows) {
+        Map<String, List<Long>> totalRows, List<Long> doubtfulRows, List<String> columns,
+        List<DataRow> records) {
 
     record CsvFormat(char delimiter, Charset encoding) {
     }

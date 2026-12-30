@@ -11,14 +11,19 @@ import java.nio.file.StandardOpenOption;
 /** Writes a draft of the configuration to compare two files. It does not compare them. */
 public class DraftGenerator {
 
-    public void generate(String left, String right, Path output) {
+    /** Returns true if it found a reliable key. Without it the draft must be completed by hand. */
+    public boolean generate(String left, String right, Path output) {
         if (Files.exists(output)) {
             throw alreadyExists(output, null);
         }
         LayoutDetector detector = new LayoutDetector();
-        String draft = new DraftText().create(detector.detect(left), detector.detect(right));
+        FileLayout leftLayout = detector.detect(left);
+        FileLayout rightLayout = detector.detect(right);
+        Proposal proposal = new ColumnMatcher(leftLayout, rightLayout).propose();
+        String draft = new DraftText().create(leftLayout, rightLayout, proposal);
         try {
             Files.writeString(output, draft, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+            return !proposal.key().isEmpty();
         } catch (FileAlreadyExistsException e) {
             throw alreadyExists(output, e);
         } catch (IOException e) {
