@@ -17,7 +17,7 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 | 1 | CSV contra CSV, por línea de comandos, con reporte | **Terminada** |
 | 2 | CSV contra resultado de una query por JDBC (base local de práctica) | **Terminada** (sección 8) |
 | 3 | Leer Excel `.xlsx`, comparar fechas y aceptar montos con separador de miles | **Terminada** (sección 9) |
-| 4 | Totales de varias columnas y reporte de salida en Excel | Pendiente |
+| 4 | Filas que no son registros, totales de varias columnas y resultado en Excel | **Hacer ahora** (sección 10) |
 | 5 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
@@ -340,3 +340,103 @@ Los reportes van de cero a miles de filas o más. Debe poder comparar 100 000 fi
 - Comparar colores, formatos o comentarios de las celdas.
 - Detectar sola dónde empieza la tabla.
 - Comparar varias hojas en una sola ejecución.
+
+## 10. Etapa 4 — Reportes con cualquier forma y resultado en Excel
+
+Cada reporte es distinto: algunos traen totales o notas arriba, en medio o debajo de los datos. El objetivo es poder compararlos sin editarlos, y revisar el resultado en Excel.
+
+### 10.1 Entrada
+
+```yaml
+left:
+  type: excel
+  path: "data/reporte.xlsx"
+  skipRows: ["TOTAL", "SUBTOTAL", "Generado el"]   # opcional, solo para excel
+totals:                       # una columna, como hasta ahora, o una lista de cualquier tamaño
+  - left: "CAPITAL"
+    right: "CAPITAL"
+  - left: "INTERES"
+    right: "INTERES"
+report:
+  path: "reports/"
+  excel: true                 # opcional, por defecto false: agrega el resultado en Excel
+```
+
+Las configuraciones anteriores siguen funcionando sin cambios.
+
+### 10.2 Filas que no son registros (`skipRows`)
+
+- Se ignora toda fila cuya primera celda con datos empieza con alguno de los textos, sin distinguir mayúsculas. Puede estar en cualquier lugar de la tabla y repetirse.
+- Solo se ignora lo que está en la lista. Cualquier otra fila se trata como registro, así que una nota inesperada aparece en el resultado y no se pierde en silencio.
+- El resumen muestra cuántas filas se ignoraron en cada lado. Si es un número inesperado, algún texto de la lista coincide con registros reales.
+- La cabecera nunca se ignora. Lo que está antes de `firstRow` se sigue ignorando sin contarse.
+- `totalLabel` no cambia: exige que no haya datos después. Si se usan los dos, `skipRows` se aplica primero.
+
+### 10.3 Totales de varias columnas
+
+- `totals` acepta una lista de cualquier tamaño. Cada par de columnas se suma y se compara por separado, con la tolerancia que tenga en `compare` o la de por defecto.
+- Si algún total supera su tolerancia, el resultado es `NO CUADRA`.
+- Con una lista, el resumen muestra una línea por par, con el nombre de sus columnas. Con una sola columna sin lista, se ve igual que hasta ahora.
+- La nota que explica una diferencia solo en los totales nombra las columnas que no coinciden.
+- Un par repetido en la lista es un error de configuración (código `2`).
+
+### 10.4 Resultado en Excel
+
+Con `excel: true` se genera además `<name>_<AAAAMMDD_HHMMSS>.xlsx`, con dos hojas:
+
+- **Resumen:** el mismo contenido del archivo `.txt`.
+- **Registros:** todos los registros de los dos lados, uno por fila, con el filtro de Excel activado y la cabecera fija.
+
+Columnas de la hoja Registros: estado, clave, fila en la izquierda, fila en la derecha y, por cada columna de `compare`, el valor izquierdo junto al derecho.
+
+| Estado | Cuándo |
+|---|---|
+| `Igual` | Todas las columnas comparadas coinciden |
+| `Diferencia` | Alguna columna no coincide; esas celdas se resaltan |
+| `Solo en izquierda` / `Solo en derecha` | La clave no está en el otro lado |
+| `Clave duplicada` / `Clave vacía` | Una línea por cada fila donde aparece |
+| `Valor inválido` | Tiene un monto o una fecha inválidos; esas celdas se resaltan |
+
+- Los registros con problemas van primero y los iguales después, cada grupo en el orden de su archivo.
+- Si un registro tiene un valor inválido y además una diferencia, su estado es `Valor inválido` y se resaltan todas las celdas con problemas.
+- Las claves, los textos y las fechas se escriben como texto, para conservar los ceros iniciales. Los montos válidos se escriben como número.
+- Solo incluye la clave y las columnas de `compare`. Las demás columnas del reporte no se copian.
+- Este archivo contiene datos de todos los registros, no solo de los que tienen problemas. Por eso hay que pedirlo con `excel: true`, y el resumen en consola lo advierte.
+- No reemplaza a los archivos `.txt` y `.csv`. Nunca sobrescribe un archivo anterior.
+- Si los registros no caben en una hoja de Excel (1 048 576 filas), es un error (código `2`) que lo explica.
+
+### 10.5 Casos que deben probarse (JUnit)
+
+| # | Caso | Esperado |
+|---|---|---|
+| 59 | Total arriba de los datos, subtotales en medio y nota debajo, con `skipRows` | Se comparan solo los registros, con su fila real |
+| 60 | Las mismas filas sin `skipRows` | Se reportan, no se pierden |
+| 61 | Cantidad de filas ignoradas | Aparece en el resumen de cada lado |
+| 62 | `skipRows` junto con `totalLabel` | La nota se ignora; un registro después del total sigue siendo un error |
+| 63 | Tres columnas en `totals`, todas iguales | CUADRA, con tres líneas de suma |
+| 64 | Tres columnas en `totals`, una distinta | NO CUADRA, y la nota nombra esa columna |
+| 65 | `totals` con una sola columna, sin lista | Igual que en las etapas anteriores |
+| 66 | Lista con un par repetido o incompleto | Error de configuración, código de salida 2 |
+| 67 | Sin `excel` o con `excel: false` | No se genera el `.xlsx` |
+| 68 | Un registro de cada estado | Cada uno con su estado y sus filas, con los problemas primero |
+| 69 | Celdas distintas o inválidas | Resaltadas; las demás, no |
+| 70 | DNI `04172893` y monto `1200.35` en el resultado | El DNI como texto con su cero; el monto como número |
+| 71 | Columnas que no están en `key` ni en `compare` | No aparecen en el resultado |
+| 72 | Texto que empieza con `=` | Se escribe como texto, no como fórmula |
+| 73 | Resultado en Excel que ya existe | Error, código de salida 2, y el anterior no cambia |
+| 74 | 100 000 filas con resultado en Excel | Termina bien con la memoria por defecto |
+
+### 10.6 Orden de trabajo
+
+1. `skipRows` (casos 59 a 62).
+2. Totales de varias columnas (casos 63 a 66).
+3. Resultado en Excel: contenido y estados (casos 68, 70, 71 y 72).
+4. Resaltado, configuración y tamaño (casos 67, 69, 73 y 74).
+5. Ejemplo y README.
+
+### 10.7 Fuera de alcance (etapa 4)
+
+- `skipRows` en CSV o query.
+- Elegir colores, columnas u orden del Excel de resultado.
+- Comparar el total escrito en el reporte con la suma de sus registros.
+- Detectar sola qué filas no son registros.
