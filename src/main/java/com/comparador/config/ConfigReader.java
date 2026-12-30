@@ -33,7 +33,7 @@ public class ConfigReader {
     private static final Set<String> CSV_OPTIONS =
             Set.of("type", "path", "delimiter", "encoding", "header", "thousandsSeparator", "dateFormat");
     private static final Set<String> EXCEL_OPTIONS = Set.of("type", "path", "sheet", "firstRow", "header",
-            "totalLabel", "thousandsSeparator", "dateFormat");
+            "totalLabel", "skipRows", "thousandsSeparator", "dateFormat");
     private static final Set<String> QUERY_OPTIONS =
             Set.of("type", "url", "user", "passwordEnv", "queryFile", "thousandsSeparator", "dateFormat");
 
@@ -134,7 +134,8 @@ public class ConfigReader {
                 source.text("sheet"),
                 source.text("firstRow").map(text -> readFirstRow(source, text)).orElse(defaults.firstRow()),
                 source.text("header").map(text -> readHeader(source, text)).orElse(defaults.header()),
-                source.text("totalLabel"));
+                source.text("totalLabel"),
+                source.textList("skipRows"));
     }
 
     private int readFirstRow(ConfigSection source, String text) {

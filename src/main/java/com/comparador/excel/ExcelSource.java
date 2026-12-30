@@ -3,6 +3,7 @@ package com.comparador.excel;
 import com.comparador.data.DataTable;
 import com.comparador.data.TableSource;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -11,11 +12,21 @@ import java.util.Optional;
  * @param sheet name of the sheet; it can be empty only if the file has a single one
  * @param firstRow row where the table starts, as Excel numbers it; anything above is ignored
  * @param header true if that row has the column names
- * @param totalLabel text at the start of the totals row, which is not a record
+ * @param totalLabel text at the start of the totals row, which is not a record and must be the last one
+ * @param skipRows texts at the start of other rows that are not records, wherever they are
  */
 public record ExcelSource(
-        Path path, Optional<String> sheet, int firstRow, boolean header, Optional<String> totalLabel)
-        implements TableSource {
+        Path path, Optional<String> sheet, int firstRow, boolean header, Optional<String> totalLabel,
+        List<String> skipRows) implements TableSource {
+
+    public ExcelSource {
+        skipRows = List.copyOf(skipRows);
+    }
+
+    public ExcelSource(
+            Path path, Optional<String> sheet, int firstRow, boolean header, Optional<String> totalLabel) {
+        this(path, sheet, firstRow, header, totalLabel, List.of());
+    }
 
     /** Reads the only sheet of the file, without a totals row. */
     public ExcelSource(Path path, int firstRow, boolean header) {

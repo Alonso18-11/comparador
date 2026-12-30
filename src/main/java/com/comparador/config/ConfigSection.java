@@ -75,6 +75,18 @@ class ConfigSection {
         return List.copyOf(texts);
     }
 
+    /** Empty list if the option is missing. */
+    List<String> textList(String option) {
+        List<String> texts = new ArrayList<>();
+        for (Object item : list(option)) {
+            if (!(item instanceof String text) || text.isBlank()) {
+                throw error(option, "contiene un texto vacío o inválido.");
+            }
+            texts.add(text.strip());
+        }
+        return List.copyOf(texts);
+    }
+
     ConfigSection requiredSection(String option, Set<String> allowedOptions) {
         return requiredSection(option).allowOnly(allowedOptions);
     }

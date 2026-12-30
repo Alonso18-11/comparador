@@ -7,6 +7,7 @@ import com.comparador.compare.Totals;
 import com.comparador.config.ComparisonConfig;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.OptionalInt;
 
 /** Short result for the console and for evidence. Only quantities and totals: it never shows keys. */
 public class SummaryReport {
@@ -25,6 +26,12 @@ public class SummaryReport {
 
         text.append(String.format(SIDES_FORMAT, "", "Izquierda", "Derecha"));
         text.append(String.format(SIDES_FORMAT, "Registros", totals.leftCount(), totals.rightCount()));
+        OptionalInt leftSkipped = result.left().table().skippedRows();
+        OptionalInt rightSkipped = result.right().table().skippedRows();
+        if (leftSkipped.isPresent() || rightSkipped.isPresent()) {
+            text.append(String.format(SIDES_FORMAT, "Filas ignoradas",
+                    leftSkipped.orElse(0), rightSkipped.orElse(0)));
+        }
         totals.sums().ifPresent(sums -> text.append(String.format(SIDES_FORMAT, "Suma de montos",
                 sums.left().toPlainString(), sums.right().toPlainString())));
         text.append(String.format(SIDES_FORMAT, "Solo en este lado",

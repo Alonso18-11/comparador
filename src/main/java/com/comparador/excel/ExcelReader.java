@@ -3,6 +3,7 @@ package com.comparador.excel;
 import com.comparador.ComparatorException;
 import com.comparador.data.DataRow;
 import com.comparador.data.DataTable;
+import com.comparador.data.ValueFormat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -12,6 +13,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.xml.parsers.ParserConfigurationException;
 import org.apache.poi.openxml4j.exceptions.OpenXML4JException;
@@ -159,19 +163,29 @@ public class ExcelReader {
                 .map(position -> source.header() ? first.cell(position) : String.valueOf(position + 1))
                 .toList();
 
-        List<SheetRow> records = withoutTotals(source.header() ? rows.subList(1, rows.size()) : rows, source);
+        List<SheetRow> content = source.header() ? rows.subList(1, rows.size()) : rows;
+        Set<Integer> skipped = content.stream()
+                .filter(row -> source.skipRows().stream().anyMatch(text -> startsWith(row, text)))
+                .map(SheetRow::number)
+                .collect(Collectors.toSet());
+        List<SheetRow> records = withoutTotals(
+                content.stream().filter(row -> !skipped.contains(row.number())).toList(), source);
+
         List<DataRow> data = new ArrayList<>();
         int expected = source.header() ? source.firstRow() + 1 : source.firstRow();
         for (SheetRow row : records) {
             // Same as in a CSV file: an empty row between records is reported as an empty key.
             for (; expected < row.number(); expected++) {
-                data.add(new DataRow(expected, Collections.nCopies(columns.size(), "")));
+                if (!skipped.contains(expected)) {
+                    data.add(new DataRow(expected, Collections.nCopies(columns.size(), "")));
+                }
             }
             requireNamedColumns(row, positions, source.path());
             data.add(new DataRow(row.number(), positions.stream().map(row::cell).toList()));
             expected++;
         }
-        return new DataTable("el archivo " + source.path(), columns, data);
+        return new DataTable("el archivo " + source.path(), columns, data, ValueFormat.DEFAULT,
+                source.skipRows().isEmpty() ? OptionalInt.empty() : OptionalInt.of(skipped.size()));
     }
 
     private List<SheetRow> withoutTotals(List<SheetRow> rows, ExcelSource source) {

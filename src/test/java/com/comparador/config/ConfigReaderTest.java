@@ -209,18 +209,19 @@ class ConfigReaderTest {
                           firstRow: 3
                           header: false
                           totalLabel: TOTAL
+                          skipRows: [SUBTOTAL, "Generado el"]
                           thousandsSeparator: ","\
                         """)));
 
         assertEquals(ExcelSource.withDefaults(Path.of("left.xlsx")), config.left());
         assertEquals(new FormattedSource(new ExcelSource(Path.of("right.xlsx"), Optional.of("Cuotas 2026"), 3, false,
-                Optional.of("TOTAL")), new ValueFormat(true)), config.right());
+                Optional.of("TOTAL"), List.of("SUBTOTAL", "Generado el")), new ValueFormat(true)), config.right());
         assertEquals("right.xlsx (hoja Cuotas 2026)", config.right().label());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"firstRow: 0", "firstRow: -1", "firstRow: 1.5", "firstRow: A3", "header: tal vez",
-        "delimiter: x"})
+        "delimiter: x", "skipRows: TOTAL", "skipRows: [TOTAL, \"\"]"})
     void explainsInvalidExcelSource(String option) throws IOException {
         assertTrue(errorFor(write(MINIMAL.replace("path: left.csv", "type: excel\n  path: left.xlsx\n  " + option)))
                 .contains("'left." + option.substring(0, option.indexOf(':')) + "' "));

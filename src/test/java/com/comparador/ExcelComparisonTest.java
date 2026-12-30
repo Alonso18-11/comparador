@@ -90,6 +90,84 @@ class ExcelComparisonTest {
                 "Fecha inválida en izquierda,00718294,5,FECHA,31/02/2026,"), detail());
     }
 
+    /** Totals above the data, subtotals between records and a note below. */
+    private void irregularExcel() throws IOException {
+        excel("left.xlsx",
+                HEADER,
+                new Object[] {"Total general", 2294.62},
+                new Object[] {"04172893", 1200.35, LocalDate.of(2026, 3, 5)},
+                new Object[] {null, "SUBTOTAL", 1200.35},
+                new Object[] {"31860427", 974.27, LocalDate.of(2026, 3, 9)},
+                new Object[] {"00718294", 120, LocalDate.of(2026, 3, 7)},
+                new Object[] {"Subtotal", 1094.27},
+                new Object[] {},
+                new Object[] {"Generado el 10/03/2026", null, null, "Página 1"});
+    }
+
+    @Test
+    @DisplayName("SPEC 59 and 61: rows in skipRows are left out wherever they are, and counted in the summary")
+    void skipsRowsThatAreNotRecords() throws IOException {
+        irregularExcel();
+
+        assertEquals(1, compare("skipRows: [TOTAL, subtotal, Generado el]", csv(CSV)), text(err));
+
+        assertEquals(List.of(DETAIL_HEADER, "Diferencia,31860427,,FECHA,2026-03-09,06/03/2026"), detail());
+        assertTrue(summary().matches("(?s).*Registros +3 +3\\R.*"), summary());
+        assertTrue(summary().matches("(?s).*Filas ignoradas +4 +0\\R.*"), summary());
+        assertTrue(summary().matches("(?s).*Suma de montos +2294\\.62 +2294\\.62\\R.*"), summary());
+    }
+
+    @Test
+    @DisplayName("SPEC 60: a row that is not in skipRows is reported, never lost")
+    void reportsRowsThatAreNotInSkipRows() throws IOException {
+        irregularExcel();
+
+        assertEquals(1, compare("skipRows: [SUBTOTAL, Generado]", csv(CSV)), text(err));
+
+        assertTrue(detail().contains("Solo en izquierda,Total general,2,,,"), detail().toString());
+        assertTrue(summary().matches("(?s).*Filas ignoradas +3 +0\\R.*"), summary());
+    }
+
+    @Test
+    void emptyRowsAreStillReportedNextToSkippedRows() throws IOException {
+        excel("left.xlsx", HEADER,
+                new Object[] {"04172893", 1200.35, "05/03/2026"},
+                new Object[] {"SUBTOTAL", 1200.35},
+                new Object[] {},
+                new Object[] {"31860427", 974.27, "06/03/2026"},
+                new Object[] {"00718294", 120, "07/03/2026"});
+
+        assertEquals(1, compare("skipRows: [SUBTOTAL]", csv(CSV)), text(err));
+
+        assertEquals(List.of(DETAIL_HEADER, "Clave vacía en izquierda,,4,,,"), detail());
+    }
+
+    @Test
+    void summaryDoesNotMentionSkippedRowsIfNotConfigured() throws IOException {
+        excel("left.xlsx", HEADER, new Object[] {"04172893", 1200.35, "05/03/2026"});
+
+        assertEquals(1, compare("firstRow: 1", csv(CSV)), text(err));
+
+        assertFalse(summary().contains("Filas ignoradas"), summary());
+    }
+
+    @Test
+    @DisplayName("SPEC 62: a note after totalLabel can be skipped, but a record after it is still an error")
+    void combinesSkipRowsWithTotalLabel() throws IOException {
+        Object[] record = {"04172893", 1200.35, "05/03/2026"};
+        Object[] total = {"TOTAL", 1200.35};
+        Object[] note = {"Generado el 10/03/2026"};
+        String options = "totalLabel: TOTAL\n  skipRows: [Generado el]";
+        String oneRecord = "DNI,MONTO,FECHA\n04172893,1200.35,05/03/2026\n";
+
+        excel("left.xlsx", HEADER, record, total, note, new Object[] {"31860427", 1, "05/03/2026"});
+        assertEquals(2, compare(options, csv(oneRecord)));
+        assertTrue(text(err).contains("La fila 5 del archivo"), text(err));
+
+        excel("left.xlsx", HEADER, record, total, note);
+        assertEquals(0, compare(options, csv(oneRecord)), text(err));
+    }
+
     @Test
     void comparesAnExcelWithAQuery() throws IOException {
         excel("left.xlsx", HEADER, new Object[] {"04172893", 1200.35, LocalDate.of(2026, 3, 5)});

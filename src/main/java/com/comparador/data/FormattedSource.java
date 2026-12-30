@@ -5,8 +5,7 @@ public record FormattedSource(TableSource source, ValueFormat format) implements
 
     @Override
     public DataTable read() {
-        DataTable table = source.read();
-        return new DataTable(table.origin(), table.columns(), table.rows(), format);
+        return source.read().withFormat(format);
     }
 
     @Override

@@ -184,13 +184,15 @@ left:
   sheet: "Cuotas"        # obligatorio solo si el archivo tiene varias hojas
   firstRow: 3            # opcional, por defecto 1: fila donde empieza la tabla
   header: true           # opcional; con false, las columnas se llaman "1" (A), "2" (B)...
-  totalLabel: "TOTAL"    # opcional: la fila que empieza con este texto no se compara
+  totalLabel: "TOTAL"    # opcional: la última fila, que empieza con este texto, no se compara
+  skipRows: ["SUBTOTAL", "Generado el"]   # opcional: otras filas que no son registros
 ```
 
 - Si el reporte tiene un título, indica en `firstRow` la fila de la cabecera, o la primera fila de datos si no hay cabecera.
 - Se comparan los valores guardados, no los que se ven redondeados en pantalla.
 - Las filas y columnas ocultas o filtradas también se comparan.
-- Si hay datos después de la fila de totales, la comparación se detiene con un error.
+- `totalLabel` exige que la fila de totales sea la última: si hay datos después, la comparación se detiene con un error.
+- `skipRows` ignora las filas que empiezan con alguno de esos textos, estén donde estén, y el resumen dice cuántas fueron. Una nota que no esté en la lista se trata como un registro, así que no se pierde sin que lo notes.
 - No lee `.xls` ni archivos con contraseña. El archivo nunca se modifica.
 
 `thousandsSeparator` y `dateFormat` también se pueden usar aquí y en una query.
