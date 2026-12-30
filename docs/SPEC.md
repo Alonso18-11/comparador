@@ -19,7 +19,8 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 | 3 | Leer Excel `.xlsx`, comparar fechas y aceptar montos con separador de miles | **Terminada** (sección 9) |
 | 4 | Filas que no son registros, totales de varias columnas y resultado en Excel | **Terminada** (sección 10) |
 | 5 | Generar la configuración, CSV irregulares, valores equivalentes y varias hojas | **Terminada** (sección 11) |
-| 6 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
+| 6 | Ceros iniciales perdidos, fechas en la clave y mejoras de `init` | **Hacer ahora** (sección 12) |
+| 7 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
 
@@ -586,3 +587,81 @@ left:
 - Leer PDF, imágenes o archivos con contraseña.
 - Completar los ceros iniciales de un identificador: podría esconder un error real del reporte.
 - Leer `.xls` y texto de ancho fijo. Se evaluará si aparece un reporte que lo necesite.
+
+## 12. Etapa 6 — Problemas frecuentes en reportes reales
+
+Son debilidades encontradas al probar `init` y la comparación con ocho pares de reportes inventados. Las configuraciones anteriores siguen funcionando sin cambios.
+
+### 12.1 Cero inicial perdido
+
+Un DNI `06051236` que pasó por Excel puede llegar como `6051236`. Hoy sale como un registro de menos y otro de más, y las demás diferencias de ese registro quedan ocultas.
+
+- Los identificadores **siguen siendo distintos** y el resultado sigue siendo `NO CUADRA`. La herramienta explica la causa, no la corrige.
+- Se emparejan dos claves que están cada una en un solo lado y que son iguales si se quitan los ceros iniciales. Solo cuentan los valores formados por dígitos: `A012` y `A12` no se emparejan.
+- Si hay más de una clave posible en cualquiera de los dos lados, no se empareja ninguna y se reportan como hasta ahora. Para eso cuentan todas las claves, también las duplicadas y las que ya coincidieron.
+- En una clave de varias columnas, las que no perdieron ceros deben ser iguales.
+- El par se reporta una vez, como `Cero inicial perdido`, con la clave de cada lado. Ya no aparece en "Solo en izquierda" ni en "Solo en derecha".
+- Sus demás columnas se comparan, y las diferencias se reportan como en cualquier registro.
+- En el Excel de resultado es un estado nuevo, `Cero inicial perdido`, en una sola fila con los valores de los dos lados. Tiene prioridad sobre `Diferencia`, pero no sobre `Valor inválido`; las celdas distintas se resaltan igual.
+- El resumen muestra la cantidad solo si hay alguno.
+- `init` busca la clave sin considerar los ceros iniciales. Si se perdieron en algún lado, un comentario lo advierte.
+
+### 12.2 Fechas en la clave
+
+```yaml
+key:
+  left: ["DNI", "FECHA"]
+  right: ["DOCUMENTO", "FEC_PAGO"]
+  types: ["text", "date"]       # opcional, por defecto todas text
+```
+
+- Una columna `date` de la clave se compara como fecha, con el `dateFormat` de cada lado: `05/03/2026` y `2026-03-05` son la misma clave. La hora se ignora.
+- `types` tiene un valor por cada columna de la clave, y solo admite `text` y `date`. Un monto no puede ser clave.
+- Los reportes muestran esa parte de la clave como `2026-03-05`.
+- Una fecha inválida en la clave se reporta como "Fecha inválida", y ese registro no se empareja con otro.
+- `init` propone `types` cuando la clave necesita una fecha.
+
+### 12.3 Fechas con espacios
+
+Los espacios alrededor de los separadores se ignoran: `2026 - 03 - 05` es `2026-03-05`, y `05 / 03 / 2026` se lee con `dateFormat: "dd/MM/yyyy"`. Vale para la comparación y para `init`.
+
+### 12.4 Fechas ambiguas en `init`
+
+Si las fechas de un lado podrían ser día/mes o mes/día, `init` elige el orden con el que más coinciden con el otro lado, en los registros con la misma clave, y un comentario lo indica. Si no se puede decidir, propone día/mes y lo advierte, como hasta ahora.
+
+### 12.5 Inicio de la tabla en `init`
+
+Un título puede ocupar dos celdas, como `Fecha:` y `05/03/2026`, y parecer un registro en una tabla de dos columnas. Las primeras filas con una etiqueta y un valor no se toman como registros si después hay una fila de solo nombres, seguida de datos. Una etiqueta es un texto con letras; si alguna de esas filas empieza con un número o un código, se considera un registro y nada se descarta.
+
+### 12.6 Casos que deben probarse (JUnit)
+
+| # | Caso | Esperado |
+|---|---|---|
+| 102 | `06051236` contra `6051236` | NO CUADRA, un "Cero inicial perdido" y ningún "Solo en" |
+| 103 | El mismo par, con un monto distinto | Se reporta también la diferencia de monto |
+| 104 | `06051236` y `6051236` en el mismo lado | No se empareja; se reporta como hasta ahora |
+| 105 | `A012` contra `A12` | No se empareja |
+| 106 | Clave de dos columnas: cero perdido en una, y la otra igual o distinta | Se empareja solo si la otra es igual |
+| 107 | Cero perdido en el resumen y en el Excel de resultado | Cantidad en el resumen; una sola fila con su estado |
+| 108 | `init` cuando todos los DNI perdieron el cero | Propone la clave y lo advierte |
+| 109 | Clave con fecha `05/03/2026` contra `2026-03-05`, con `types` y sin él | Con él, la misma clave; sin él, distintas |
+| 110 | Fecha inválida en la clave | Se reporta como "Fecha inválida" con su fila |
+| 111 | `types` con otra cantidad de valores o con `amount` | Error de configuración, código de salida 2 |
+| 112 | `init` con varios pagos por cliente y fechas en distinto formato | Propone cliente y fecha, con `types` |
+| 113 | `2026 - 03 - 05` y `05 / 03 / 2026` | Iguales a `2026-03-05` |
+| 114 | `init` con fechas ambiguas en un lado, y en los dos | Las decide con el otro lado; si no puede, lo advierte |
+| 115 | `init` con título en dos celdas sobre una tabla de dos columnas | Encuentra la cabecera correcta |
+| 116 | `init` con registros antes de una fila de solo nombres | No descarta los registros |
+
+### 12.7 Orden de trabajo
+
+1. Cero inicial perdido en la comparación (casos 102 a 107).
+2. Fechas con espacios y fechas en la clave (casos 109 a 111 y 113).
+3. Mejoras de `init` (casos 108, 112 y 114 a 116).
+4. Repetir la prueba con los ocho pares de reportes, ejemplo y README.
+
+### 12.8 Fuera de alcance (etapa 6)
+
+- Aceptar como iguales dos identificadores que se diferencian en los ceros iniciales, o completarlos.
+- Fechas en orden año-día-mes. `2026-05-03` siempre es 3 de mayo.
+- Comparar como fecha una columna de la clave si el otro lado la tiene como otro tipo de dato.
