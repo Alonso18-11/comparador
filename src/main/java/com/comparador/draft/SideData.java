@@ -22,6 +22,8 @@ class SideData {
     /** Only of numbers, and "000" keeps one. */
     private static final Pattern LEADING_ZEROS = Pattern.compile("^0+(?=[0-9]+$)");
 
+    private static final ValueFormat GROUPED = new ValueFormat(true);
+
     final FileLayout layout;
     final FormatDetector.Formats formats;
     /** Values of each column, without the empty ones. */
@@ -139,6 +141,43 @@ class SideData {
 
     boolean isAmount(int column) {
         return FormatDetector.mostly(filled.get(column), value -> FormatDetector.isAmount(value, format));
+    }
+
+    /** Enough to suspect that the column has amounts, although it was proposed as text. */
+    boolean halfAreAmounts(int column) {
+        List<String> values = filled.get(column);
+        long amounts = values.stream().filter(value -> FormatDetector.isAmount(value, GROUPED)).count();
+        return amounts > 0 && amounts * 2 >= values.size();
+    }
+
+    boolean hasAmountsWithDecimals(int column) {
+        return filled.get(column).stream()
+                .anyMatch(value -> value.contains(".") && FormatDetector.isAmount(value, GROUPED));
+    }
+
+    /**
+     * Values of a column of amounts that are not amounts, without the empty ones.
+     *
+     * @param proposedAsText true if the column was proposed as text, so a number with leading zeros is a code; as
+     *     an amount, the comparison would read it
+     */
+    Proposal.OddValues notAmounts(int column, boolean proposedAsText) {
+        List<Integer> odd = new ArrayList<>();
+        boolean needsThousands = false;
+        for (int i = 0; i < layout.records().size(); i++) {
+            String value = value(i, column);
+            if (value.isEmpty()) {
+                continue;
+            }
+            boolean amount = proposedAsText
+                    ? FormatDetector.isAmount(value, GROUPED) : Amounts.parse(value, format).isPresent();
+            if (!amount) {
+                odd.add(i);
+            } else if (Amounts.parse(value, format).isEmpty()) {
+                needsThousands = true;
+            }
+        }
+        return new Proposal.OddValues(odd, needsThousands);
     }
 
     /** Only integers could be a code or a quantity, so they do not say that the column has amounts. */

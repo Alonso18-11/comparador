@@ -3,6 +3,7 @@ package com.comparador.draft;
 import com.comparador.compare.ColumnRule;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Columns suggested for the draft.
@@ -28,8 +29,22 @@ record Proposal(Side left, Side right, List<Pair> key, List<ColumnRule.Type> key
     record Suggestion(Pair columns, ColumnRule.Type type, Map<String, String> equivalents) {
     }
 
-    /** @param byValues true if the names are different and only the values suggest that it is the same column */
-    record Match(Pair columns, ColumnRule.Type type, boolean byValues) {
+    /**
+     * @param byValues true if the names are different and only the values suggest that it is the same column
+     * @param notAmounts present if it looks like a column of amounts, but has other values
+     */
+    record Match(Pair columns, ColumnRule.Type type, boolean byValues, Optional<NotAmounts> notAmounts) {
+    }
+
+    /** Values that are not amounts in a column of amounts. At least one side has some. */
+    record NotAmounts(OddValues left, OddValues right) {
+    }
+
+    /**
+     * @param records positions of the records with those values
+     * @param needsThousands true if the amounts can only be read with a thousands separator that was not detected
+     */
+    record OddValues(List<Integer> records, boolean needsThousands) {
     }
 
     /**

@@ -479,6 +479,47 @@ class InitTest {
         }
     }
 
+    @Test
+    @DisplayName("SPEC 146: the draft tells the rows that are not amounts, without their values")
+    void tellsWhatIsNotAnAmount() throws IOException {
+        String good = write("good.csv", "DNI,MONTO\n107,1.50\n112,2.50\n125,3.50\n131,4.50\n");
+        String odd = write("odd.csv", "DNI,MONTO\n107,1.50\n112,secreto\n125,\"3,000.50\"\n131,4.50\n");
+        String options = "  - left: \"MONTO\"\n    right: \"MONTO\"\n    type: text\n";
+
+        String draft = init(odd, good);
+        assertTrue(draft.contains("  # Parece de montos, pero 1 valor no lo es. Izquierda: fila 3."
+                + " Si es un monto, usa type: amount.\n"
+                + "  # En ese caso agrega thousandsSeparator: \",\" en left.\n" + options), draft);
+        assertFalse(draft.contains("secreto"), draft);
+        // The options are the same as without the comment.
+        assertFalse(draft.contains("totals:"), draft);
+        assertFalse(side(draft, "left").contains("thousandsSeparator"), draft);
+
+        draft = initAgain(good, odd);
+        assertTrue(draft.contains(" Derecha: fila 3. "), draft);
+        assertTrue(draft.contains("\" en right.\n"), draft);
+        draft = initAgain(odd, odd);
+        assertTrue(draft.contains("pero 2 valores no lo son. Izquierda: fila 3. Derecha: fila 3. "), draft);
+        assertTrue(draft.contains("\" en left y en right.\n"), draft);
+        assertFalse(initAgain(good, good).contains("Parece"));
+    }
+
+    @Test
+    @DisplayName("SPEC 141: init also tells them if the column is an amount")
+    void tellsWhatWillNotMatch() throws IOException {
+        StringBuilder good = new StringBuilder("DNI,MONTO\n");
+        for (int i = 0; i < 30; i++) {
+            good.append(107 + i * 7 + i * i).append(',').append(i).append(".50\n");
+        }
+        String left = write("left.csv", good.toString().replace(",4.50\n", ",abc\n"));
+
+        String draft = init(left, write("right.csv", good.toString()));
+
+        assertTrue(draft.contains("  # 1 valor no es un monto: no va a cuadrar. Izquierda: fila 6.\n"
+                + "  - left: \"MONTO\"\n    right: \"MONTO\"\n    type: amount\n"), draft);
+        assertEquals(1, compare(draft).invalidAmountsLeft().size());
+    }
+
     private String initAgain(String left, String right) throws IOException {
         Files.delete(Path.of(file("draft.yml")));
         return init(left, right);

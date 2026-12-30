@@ -186,6 +186,114 @@ class ComparisonProposalTest {
                 .skip(1).map(row -> String.valueOf(row.number())).toList());
     }
 
+    @Test
+    @DisplayName("SPEC 137: a column of amounts with another value is text, and the value is told")
+    void tellsWhatIsNotAnAmount() throws IOException {
+        assertEquals("TEXT | 4 abc | ", notAmounts(amounts(8, "abc"), amounts(8)));
+        assertEquals("TEXT |  | 4 N/A, 5 -", notAmounts(amounts(8), amounts(8, "N/A", "-")));
+        // It is enough if one side has decimals.
+        assertEquals("TEXT | 4 abc | ", notAmounts(List.of("DNI,MONTO", "107,5", "112,8", "125,abc", "131,14"), amounts(4)));
+        // The same column can have another name.
+        assertEquals("TEXT | 4 abc | ", notAmounts(amounts(8, "abc"), renamed(amounts(8))));
+    }
+
+    @Test
+    @DisplayName("SPEC 141: with very few it is still an amount, and they are told too")
+    void tellsWhatIsNotAnAmountAmongMany() throws IOException {
+        assertEquals("AMOUNT | 4 abc | ", notAmounts(amounts(30, "abc"), amounts(30)));
+        // As an amount, the comparison reads it.
+        assertEquals("AMOUNT", notAmounts(amounts(30, "0012"), amounts(30)));
+        assertEquals("AMOUNT", notAmounts(amounts(8), amounts(8)));
+    }
+
+    @Test
+    @DisplayName("SPEC 143: texts, codes and empty cells are not told")
+    void saysNothingAboutOtherColumns() throws IOException {
+        List<String> good = List.of("DNI,MONTO,X", "107,1.5,a", "112,2.5,b", "125,3.5,c", "131,4.5,d");
+        assertEquals("AMOUNT", notAmounts(List.of("DNI,MONTO,X", "107,1.5,a", "112,,b", "125,3.5,c", "131,,d"), good));
+        assertEquals("TEXT | 4 abc | ",
+                notAmounts(List.of("DNI,MONTO,X", "107,1.5,a", "112,,b", "125,abc,c", "131,4.5,d"), good));
+        assertEquals("TEXT", notAmounts(List.of("DNI,MONTO", "107,ANA", "112,1.5", "125,EVA"),
+                List.of("DNI,MONTO", "107,ANA", "112,1.5", "125,EVA")));
+        // The dot of a text is not a decimal.
+        List<String> codes = List.of("DNI,MONTO", "107,12", "112,15", "125,N.A.", "131,18");
+        assertEquals("TEXT", notAmounts(codes, codes));
+        List<String> empty = List.of("DNI,MONTO,X", "107,,a", "112,,b", "125,,c");
+        assertEquals("TEXT", notAmounts(empty, List.of("DNI,MONTO,X", "107,1.5,a", "112,x,b", "125,2.5,c")));
+        // A number with leading zeros is a code.
+        assertEquals("TEXT | 4 0012 | ", notAmounts(amounts(8, "0012"), amounts(8)));
+    }
+
+    @Test
+    @DisplayName("SPEC 144: at least half of the values of each side have to be amounts")
+    void needsHalfOfTheValues() throws IOException {
+        assertEquals("TEXT | 4 a, 5 b, 6 c, 7 d | ", notAmounts(amounts(8, "a", "b", "c", "d"), amounts(8)));
+        assertEquals("TEXT", notAmounts(amounts(8, "a", "b", "c", "d", "e"), amounts(8)));
+        assertEquals("TEXT", notAmounts(amounts(8), amounts(8, "a", "b", "c", "d", "e")));
+    }
+
+    @Test
+    @DisplayName("SPEC 147: the row tells the sheet if several were joined")
+    void tellsTheSheetOfWhatIsNotAnAmount() throws IOException {
+        Path file = tempDir.resolve("report.xlsx");
+        try (XSSFWorkbook workbook = new XSSFWorkbook(); OutputStream out = Files.newOutputStream(file)) {
+            sheet(workbook, "Enero", "DNI|MONTO", "107|10.50", "112|20.50", "125|abc");
+            // The columns are in another order.
+            sheet(workbook, "Febrero", "MONTO|DNI", "30.50|131", "x|144");
+            workbook.write(out);
+        }
+        ComparisonProposal proposal = ComparisonProposal.create(SourceFile.read(file), List.of("Enero", "Febrero"),
+                SourceFile.read(csv("other.csv", List.of("DNI,MONTO", "107,10.50", "112,20.50", "125,1.50",
+                        "131,30.50", "144,2.50"))), List.of());
+
+        assertEquals("TEXT | Enero!4 abc, Febrero!3 x | ", notAmounts(proposal));
+    }
+
+    @Test
+    @DisplayName("SPEC 148: amounts with a thousands separator are amounts, even if it was not detected")
+    void knowsThatTheSeparatorIsMissing() throws IOException {
+        List<String> left = List.of("DNI,MONTO", "107,\"1,234.50\"", "112,850.00", "125,abc", "131,20.10");
+        ComparisonProposal proposal = propose(left, amounts(4));
+
+        assertEquals("TEXT | 4 abc | ", notAmounts(proposal));
+        assertFalse(proposal.left().source(List.of(), false).read().format().thousandsSeparator());
+        ComparisonProposal.NotAmounts found = proposal.matches().get(0).notAmounts().orElseThrow();
+        assertTrue(found.left().needsThousands());
+        assertFalse(found.right().needsThousands());
+    }
+
+    /** The other values replace the amounts from the row 4 on. */
+    private List<String> amounts(int records, String... others) {
+        List<String> lines = new ArrayList<>(List.of("DNI,MONTO"));
+        for (int i = 0; i < records; i++) {
+            int other = i - 2;
+            lines.add((107 + i * 7 + i * i) + ","
+                    + (other >= 0 && other < others.length ? others[other] : (i * 3 + 5) + ".50"));
+        }
+        return lines;
+    }
+
+    private List<String> renamed(List<String> lines) {
+        List<String> renamed = new ArrayList<>(lines);
+        renamed.set(0, "DNI,IMPORTE");
+        return renamed;
+    }
+
+    private String notAmounts(List<String> left, List<String> right) throws IOException {
+        return notAmounts(propose(left, right));
+    }
+
+    /** Type of the first column and, if there are any, the values of each side that are not amounts. */
+    private String notAmounts(ComparisonProposal proposal) {
+        ComparisonProposal.Match match = proposal.matches().get(0);
+        return match.columns().type() + match.notAmounts()
+                .map(found -> " | " + text(found.left()) + " | " + text(found.right())).orElse("");
+    }
+
+    private String text(ComparisonProposal.OddValues found) {
+        return String.join(", ", found.values().stream().map(odd -> odd.row() + " " + odd.value()).toList());
+    }
+
     private ComparisonProposal withExceptions(int exceptions) throws IOException {
         List<String> left = new ArrayList<>(List.of("DNI,ESTADO DEL PAGO"));
         List<String> right = new ArrayList<>(List.of("DNI,SITUACION"));

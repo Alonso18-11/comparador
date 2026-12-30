@@ -21,7 +21,7 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 | 5 | Generar la configuración, CSV irregulares, valores equivalentes y varias hojas | **Terminada** (sección 11) |
 | 6 | Ceros iniciales perdidos, fechas en la clave y mejoras de `init` | **Terminada** (sección 12) |
 | 7 | Interfaz de escritorio en JavaFX, solo con archivos | **Terminada** (sección 13) |
-| 8 | Avisar cuando una columna de montos tiene valores que no lo son | **Propuesta, por aprobar** (sección 14) |
+| 8 | Avisar cuando una columna de montos tiene valores que no lo son | **Hacer ahora** (sección 14) |
 | 9 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
@@ -783,6 +783,7 @@ En las parejas de columnas que se comparan, nunca en la clave:
 | En algún lado, menos de la mitad son montos | Texto, como hoy | Ninguno: no parece una columna de montos |
 
 - En los dos primeros casos, algún lado debe tener decimales. Una columna solo de enteros puede ser un código.
+- Los montos con separador de miles, como `1,234.50`, cuentan como montos. El separador se detecta con la misma regla del 95 %, así que en estas columnas puede faltar: al usar Monto se agrega en ese lado, y `init` lo dice en el comentario.
 - Una celda vacía no cuenta como valor malo. Un número con ceros iniciales no es un monto: es un código.
 - El tipo propuesto no cambia. Texto es lo más estricto, y solo una persona sabe si la columna es de montos.
 
@@ -828,6 +829,7 @@ El borrador agrega un comentario junto a la columna, con el lado y los números 
 | 145 | Cambiar el tipo a Monto en la tabla sin usar el aviso | El aviso queda respondido |
 | 146 | `init` con un valor malo | Comentario con lado y fila, sin el valor; mismas opciones que hoy |
 | 147 | Valores malos en varias hojas | La fila se muestra como `Enero!4` |
+| 148 | Montos como `1,234.50` y un valor malo | Solo cuenta el malo, y se avisa que falta el separador de miles |
 
 Además, todas las pruebas anteriores siguen pasando.
 

@@ -4,6 +4,7 @@ import com.comparador.compare.ColumnRule;
 import com.comparador.config.ComparisonConfig;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -24,8 +25,28 @@ public record ComparisonProposal(
     public record Columns(String left, String right, ColumnRule.Type type) {
     }
 
-    /** @param byValues true if the names are different and only the values suggest that it is the same column */
-    public record Match(Columns columns, boolean byValues) {
+    /**
+     * @param byValues true if the names are different and only the values suggest that it is the same column
+     * @param notAmounts present if it looks like a column of amounts, but has other values. It is proposed as an
+     *     amount if they are very few, and as text if not
+     */
+    public record Match(Columns columns, boolean byValues, Optional<NotAmounts> notAmounts) {
+    }
+
+    /** At least one side has some. */
+    public record NotAmounts(OddValues left, OddValues right) {
+    }
+
+    /**
+     * Values of one side that are not amounts.
+     *
+     * @param needsThousands true if its amounts can only be read with a thousands separator that was not detected
+     */
+    public record OddValues(List<OddValue> values, boolean needsThousands) {
+    }
+
+    /** @param row where it is, such as "4", or "Enero!4" if several sheets were joined */
+    public record OddValue(String row, String value) {
     }
 
     /** @param equivalents value of the right side that corresponds to each one of the left */
@@ -58,7 +79,11 @@ public record ComparisonProposal(
                 new ProposedSide(rightLayout, right.sourceSheets(rightSheets), proposal.right()),
                 key,
                 proposal.matches().stream()
-                        .map(match -> new Match(columns(l, r, match.columns(), match.type()), match.byValues())).toList(),
+                        .map(match -> new Match(columns(l, r, match.columns(), match.type()), match.byValues(),
+                                match.notAmounts().map(found -> new NotAmounts(
+                                        oddValues(leftLayout, match.columns().left(), found.left()),
+                                        oddValues(rightLayout, match.columns().right(), found.right())))))
+                        .toList(),
                 proposal.suggestions().stream().map(suggestion -> new Suggestion(
                         columns(l, r, suggestion.columns(), suggestion.type()), suggestion.equivalents())).toList(),
                 proposal.lostZeros().stream().map(record -> new LostZero(
@@ -80,9 +105,17 @@ public record ComparisonProposal(
                 IntStream.range(0, config.leftKey().size()).mapToObj(i -> new Columns(
                         config.leftKey().get(i), config.rightKey().get(i), config.keyTypes().get(i))).toList(),
                 config.rules().stream()
-                        .map(rule -> new Match(new Columns(rule.left(), rule.right(), rule.type()), false)).toList(),
+                        .map(rule -> new Match(
+                                new Columns(rule.left(), rule.right(), rule.type()), false, Optional.empty()))
+                        .toList(),
                 List.of(),
                 List.of());
+    }
+
+    private static OddValues oddValues(FileLayout layout, int column, Proposal.OddValues found) {
+        return new OddValues(found.records().stream().map(layout.records()::get)
+                .map(row -> new OddValue(layout.rowLabel(row.number()), row.values().get(column))).toList(),
+                found.needsThousands());
     }
 
     private static Columns columns(List<String> left, List<String> right, Proposal.Pair pair, ColumnRule.Type type) {

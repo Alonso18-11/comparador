@@ -19,7 +19,7 @@ class DraftText {
         addSide(lines, "left", left, proposal.left());
         addSide(lines, "right", right, proposal.right());
         addKey(lines, proposal);
-        addMatches(lines, proposal);
+        addMatches(lines, left, right, proposal);
         lines.add("report:");
         lines.add("  path: \"reports/\"");
         lines.add("  excel: false            # con true se agrega un Excel con todos los registros");
@@ -52,7 +52,7 @@ class DraftText {
         }
     }
 
-    private void addMatches(List<String> lines, Proposal proposal) {
+    private void addMatches(List<String> lines, FileLayout left, FileLayout right, Proposal proposal) {
         addNames(lines, "Solo numeran las filas, no se comparan", proposal.left().numbering(),
                 proposal.right().numbering());
         addNames(lines, "Sin pareja, no se comparan", proposal.left().unmatched(), proposal.right().unmatched());
@@ -63,6 +63,7 @@ class DraftText {
             if (match.byValues()) {
                 lines.add("  # Se llaman distinto: se emparejaron por sus valores.");
             }
+            match.notAmounts().ifPresent(found -> addNotAmounts(lines, left, right, match.type(), found));
             addColumns(lines, proposal, match);
             lines.add("    type: " + match.type().name().toLowerCase(Locale.ROOT));
             if (match.type() == ColumnRule.Type.AMOUNT) {
@@ -75,6 +76,32 @@ class DraftText {
             lines.add("totals:");
             amounts.forEach(match -> addColumns(lines, proposal, match));
         }
+    }
+
+    private void addNotAmounts(
+            List<String> lines, FileLayout left, FileLayout right, ColumnRule.Type type, Proposal.NotAmounts found) {
+        List<Integer> inLeft = found.left().records();
+        List<Integer> inRight = found.right().records();
+        int count = inLeft.size() + inRight.size();
+        String where = (inLeft.isEmpty() ? "" : " Izquierda: " + describe(rows(left, inLeft)) + ".")
+                + (inRight.isEmpty() ? "" : " Derecha: " + describe(rows(right, inRight)) + ".");
+        if (type == ColumnRule.Type.AMOUNT) {
+            lines.add("  # " + (count == 1 ? "1 valor no es un monto: no va a cuadrar."
+                    : count + " valores no son montos: no van a cuadrar.") + where);
+            return;
+        }
+        lines.add("  # Parece de montos, pero " + (count == 1 ? "1 valor no lo es." : count + " valores no lo son.")
+                + where + " Si es un monto, usa type: amount.");
+        boolean thousandsLeft = found.left().needsThousands();
+        boolean thousandsRight = found.right().needsThousands();
+        if (thousandsLeft || thousandsRight) {
+            lines.add("  # En ese caso agrega thousandsSeparator: \",\" en "
+                    + (thousandsLeft && thousandsRight ? "left y en right." : thousandsLeft ? "left." : "right."));
+        }
+    }
+
+    private List<Long> rows(FileLayout layout, List<Integer> records) {
+        return records.stream().map(record -> layout.records().get(record).number()).toList();
     }
 
     private void addColumns(List<String> lines, Proposal proposal, Proposal.Match match) {

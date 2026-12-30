@@ -167,7 +167,23 @@ class ColumnMatcher {
 
     private void add(Pair pair, boolean byValues) {
         use(pair);
-        matches.add(new Match(pair, typeOf(pair), byValues));
+        ColumnRule.Type type = typeOf(pair);
+        matches.add(new Match(pair, type, byValues, notAmounts(pair, type)));
+    }
+
+    private Optional<Proposal.NotAmounts> notAmounts(Pair pair, ColumnRule.Type type) {
+        if (type == ColumnRule.Type.DATE) {
+            return Optional.empty();
+        }
+        boolean text = type == ColumnRule.Type.TEXT;
+        if (text && !(left.halfAreAmounts(pair.left()) && right.halfAreAmounts(pair.right())
+                && (left.hasAmountsWithDecimals(pair.left()) || right.hasAmountsWithDecimals(pair.right())))) {
+            return Optional.empty();
+        }
+        Proposal.OddValues one = left.notAmounts(pair.left(), text);
+        Proposal.OddValues other = right.notAmounts(pair.right(), text);
+        return one.records().isEmpty() && other.records().isEmpty()
+                ? Optional.empty() : Optional.of(new Proposal.NotAmounts(one, other));
     }
 
     /** An amount is never part of a key. */
