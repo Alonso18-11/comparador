@@ -294,6 +294,137 @@ class ReviewStepTest {
                 review.notes());
     }
 
+    @Test
+    @DisplayName("SPEC 137 and 138: asks about the amounts, and reads them as such if the user wants")
+    void asksAboutAmounts() throws IOException {
+        ReviewStep review = oddAmounts();
+        assertEquals(List.of("MONTO parece una columna de montos, pero tiene 1 valor que no lo es: 'abc' en la fila 4"
+                + " de la izquierda. Se compara como Texto, sin tolerancia ni suma."), texts(review));
+        // As text, 850.0 and 850.00 are different.
+        assertEquals(3, compare(review).differences().size());
+        assertEquals(List.of(), compare(review).totals().sums());
+
+        assertFalse(review.config().left().read().format().thousandsSeparator());
+
+        answer(review, "MONTO", Answer.USE_AMOUNT);
+
+        assertEquals(List.of("MONTO se compara como Monto. Lo que no es un monto saldrá como valor inválido."),
+                texts(review));
+        assertEquals(0, review.pendingCount());
+        ComparisonResult result = compare(review);
+        assertEquals(List.of(), result.differences());
+        assertTrue(review.config().left().read().format().thousandsSeparator());
+        assertFalse(review.config().right().read().format().thousandsSeparator());
+        // 1,234.50 is an amount, although its separator was not detected.
+        assertEquals(List.of("abc"), result.invalidAmountsLeft().stream().map(invalid -> invalid.value()).toList());
+        assertEquals("2105.60", result.totals().sums().get(0).left().toPlainString());
+        assertEquals(List.of(), review.unconfirmed());
+        assertFalse(result.matches());
+    }
+
+    @Test
+    @DisplayName("SPEC 139: the text can be kept, and the answer taken back")
+    void keepsTheText() throws IOException {
+        ReviewStep review = oddAmounts();
+        answer(review, "MONTO", Answer.KEEP_TEXT);
+        assertEquals(List.of("MONTO se compara como Texto, sin tolerancia ni suma."), texts(review));
+        assertEquals(Type.TEXT, review.compared.get(0).type);
+        assertEquals(List.of(), review.unconfirmed());
+
+        review.takeBack(review.notices().get(0).id());
+        assertEquals(1, review.pendingCount());
+
+        answer(review, "MONTO", Answer.USE_AMOUNT);
+        review.takeBack(review.notices().get(0).id());
+        assertEquals(1, review.pendingCount());
+        assertEquals(Type.TEXT, review.compared.get(0).type);
+    }
+
+    @Test
+    @DisplayName("SPEC 140: without an answer, the result tells it")
+    void tellsThatItWasNotConfirmed() throws IOException {
+        assertEquals(List.of("MONTO se comparó como Texto, sin tolerancia ni suma, sin confirmar."),
+                oddAmounts().unconfirmed());
+        ReviewStep removed = oddAmounts();
+        removed.remove(removed.compared.get(0));
+        assertEquals(List.of(), removed.unconfirmed());
+    }
+
+    @Test
+    @DisplayName("SPEC 141: with very few it only informs")
+    void informsAboutAmounts() throws IOException {
+        List<String> right = new ArrayList<>(List.of("DNI,IMPORTE"));
+        for (int i = 0; i < 30; i++) {
+            right.add((107 + i * 7 + i * i) + "," + i + ".50");
+        }
+        List<String> left = new ArrayList<>(right);
+        left.set(0, "DNI,MONTO");
+        left.set(3, "125," + "x".repeat(40));
+        ReviewStep review = review(left, right);
+
+        assertEquals(List.of("MONTO con IMPORTE tiene 1 valor que no es un monto: '" + "x".repeat(30)
+                + "…' en la fila 4 de la izquierda. No va a cuadrar."), texts(review));
+        assertEquals(List.of(), review.unconfirmed());
+        answer(review, "MONTO", Answer.UNDERSTOOD);
+        assertEquals(0, review.pendingCount());
+        assertEquals(1, compare(review).invalidAmountsLeft().size());
+
+        review.compared.get(0).type = Type.TEXT;
+        assertEquals(List.of(), texts(review));
+    }
+
+    @Test
+    @DisplayName("SPEC 142: the same text in both sides only matches if the column is text")
+    void theSameTextIsNotAnAmount() throws IOException {
+        List<String> rows = List.of("DNI,MONTO", "107,10.50", "112,N/A", "125,30.50", "131,40.50");
+        ReviewStep review = review(rows, rows);
+        assertTrue(texts(review).get(0).contains(
+                "2 valores que no lo son: 'N/A' en la fila 3 de la izquierda, 'N/A' en la fila 3 de la derecha."));
+        assertTrue(compare(review).matches());
+        assertEquals(1, review.unconfirmed().size());
+
+        answer(review, "MONTO", Answer.USE_AMOUNT);
+
+        ComparisonResult result = compare(review);
+        assertFalse(result.matches());
+        assertEquals(List.of(1, 1), List.of(result.invalidAmountsLeft().size(), result.invalidAmountsRight().size()));
+    }
+
+    @Test
+    @DisplayName("SPEC 145: choosing the type in the table also answers")
+    void theTableAnswersAboutAmounts() throws IOException {
+        ReviewStep review = oddAmounts();
+        review.compared.get(0).type = Type.AMOUNT;
+
+        assertEquals(0, review.pendingCount());
+        assertEquals(List.of(), review.unconfirmed());
+        assertEquals(1, compare(review).invalidAmountsLeft().size());
+
+        review.compared.get(0).type = Type.TEXT;
+        assertEquals(1, review.pendingCount());
+        review.compared.get(0).type = Type.DATE;
+        assertEquals(List.of(), texts(review));
+    }
+
+    @Test
+    void showsOnlyTheFirstValuesThatAreNotAmounts() throws IOException {
+        List<String> left = new ArrayList<>(List.of("DNI,MONTO"));
+        List<String> right = new ArrayList<>(List.of("DNI,MONTO"));
+        for (int i = 0; i < 14; i++) {
+            left.add((107 + i * 7 + i * i) + (i < 7 ? ",x" + i : ",1.50"));
+            right.add((107 + i * 7 + i * i) + ",1.50");
+        }
+        String text = texts(review(left, right)).get(0);
+        assertTrue(text.contains("7 valores que no lo son: 'x0' en la fila 2"), text);
+        assertTrue(text.contains("'x4' en la fila 6 de la izquierda y 2 más. Se compara"), text);
+    }
+
+    private ReviewStep oddAmounts() throws IOException {
+        return review(
+                List.of("DNI,MONTO", "107,\"1,234.50\"", "112,850.0", "125,abc", "131,21.10"),
+                List.of("DNI,MONTO", "107,1234.50", "112,850.00", "125,30.50", "131,21.10"));
+    }
+
     private ReviewStep states() throws IOException {
         return review(
                 List.of("DNI,MONTO,ESTADO", "107,10.00,PAGADO", "112,20.00,PENDIENTE", "125,30.00,PAGADO",

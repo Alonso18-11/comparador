@@ -109,6 +109,11 @@ public final class ProposedSide {
      * @param monthFirst true to read ambiguous dates as month/day
      */
     public TableSource source(List<String> ignoredTexts, boolean monthFirst) {
+        return source(ignoredTexts, monthFirst, false);
+    }
+
+    /** @param withThousands true to read amounts such as 1,234.50, even if it was not detected */
+    public TableSource source(List<String> ignoredTexts, boolean monthFirst, boolean withThousands) {
         if (decided.isPresent()) {
             return decided.get();
         }
@@ -120,8 +125,9 @@ public final class ProposedSide {
                 .orElseGet(() -> new ExcelSource(layout.path(),
                         sheets.size() == 1 ? Optional.of(sheets.get(0)) : Optional.empty(), firstRow,
                         layout.header(), Optional.empty(), skipRows, sheets.size() > 1 ? sheets : List.of()));
-        ValueFormat format = (monthFirst && ambiguousDates() ? side.formats().withSwappedDates() : side.formats())
+        ValueFormat found = (monthFirst && ambiguousDates() ? side.formats().withSwappedDates() : side.formats())
                 .toValueFormat();
+        ValueFormat format = new ValueFormat(found.thousandsSeparator() || withThousands, found.dateFormat());
         return format.equals(ValueFormat.DEFAULT) ? source : new FormattedSource(source, format);
     }
 

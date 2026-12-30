@@ -65,6 +65,8 @@ La propuesta sale de `com.comparador.draft` (la misma de `init`), sin escribir u
 |---|---|---|
 | "X e Y no se están comparando. ¿Son la misma columna?" | `Sí, compararlas` / `No` | Agrega la fila a "Qué se compara" y propone sus valores equivalentes. No se compara hasta aceptar |
 | "La fila N no parece un registro. Se ignorarán 3 filas que empiezan con 'Elaborado por QA'. ¿Las ignoramos?" | `Sí, ignorarlas` / `No, incluirlas` (en singular si es una) | Se ignoran por ese texto, o se leen como registros. Sin respuesta, se incluyen. Si un registro empieza igual, no se ofrece ignorarlas y se explica |
+| "MONTO parece una columna de montos, pero tiene 1 valor que no lo es: 'abc' en la fila 4 de la izquierda…" | `Usar Monto` / `Dejar Texto` | Elige cómo se compara. Sin respuesta se usa Texto, y el resultado lo dice |
+| "MONTO tiene 1 valor que no es un monto: 'abc' en la fila 4 de la izquierda. No va a cuadrar." | `Entendido` | Solo informa |
 | "Las fechas de la izquierda se pueden leer de dos formas." | `Día/mes` / `Mes/día` | Elige cómo se leen. Sin respuesta se usa día/mes, y el resultado lo dice |
 | "CLIENTE no se va a comparar." | `Entendido` | Solo informa |
 | "N registros perdieron los ceros iniciales. No van a cuadrar." | `Ver cuáles` / `Entendido` | Solo informa |
@@ -88,6 +90,7 @@ La propuesta sale de `com.comparador.draft` (la misma de `init`), sin escribir u
 - **Veredicto:** `CUADRA` o `NO CUADRA`, según `ComparisonResult.matches()`. La interfaz nunca lo calcula por su cuenta.
 - **Resumen:** registros y suma de cada columna de `totals`, en los dos lados, con `= Igual` o `≠ Distinta`. También las filas ignoradas, si las hay.
 - Si quedaron fechas ambiguas sin responder: "Las fechas de la izquierda se leyeron como día/mes, sin confirmar".
+- Si quedó una columna de montos sin responder: "MONTO se comparó como Texto, sin tolerancia ni suma, sin confirmar".
 - **Lista de problemas:** filtra la tabla. Todos los problemas, Solo en izquierda, Solo en derecha, Ceros iniciales perdidos y Diferencias.
 - El boceto no muestra otros problemas que el motor sí detecta: **Claves duplicadas, Claves vacías y Valores inválidos**. Se agregan a la lista solo cuando hay alguno. Si no, saldría `NO CUADRA` sin explicación.
 - Si solo difieren las sumas (`onlyTotalsDiffer`), la tabla queda vacía con la nota que ya usa el resumen de consola.

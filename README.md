@@ -82,6 +82,7 @@ También resuelve casos frecuentes en reportes reales:
 
 - Encuentra la clave aunque un lado haya perdido los ceros iniciales, y lo advierte.
 - Si un cliente tiene varios pagos, propone cliente y fecha como clave.
+- Si una columna de montos trae valores que no lo son, como `N/A`, indica en qué filas. Si son más del 5 %, la propone como texto y te avisa para que decidas.
 - Si `03/05/2026` puede ser marzo o mayo, lo decide con las fechas del otro archivo. Si no puede, lo advierte.
 
 **Revisa el borrador antes de comparar**, sobre todo la clave: los comentarios indican lo que no es seguro. Si un Excel tiene varias hojas, elige una con `reporte.xlsx#Hoja`. Nunca sobrescribe un archivo.

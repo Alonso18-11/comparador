@@ -21,6 +21,8 @@ record Notice(String id, String text, List<Answer> answers, boolean answered, bo
         /** The same two for a single row. */
         IGNORE_ONE("Sí, ignorarla"),
         INCLUDE_ONE("No, incluirla"),
+        USE_AMOUNT("Usar Monto"),
+        KEEP_TEXT("Dejar Texto"),
         DAY_FIRST("Día/mes"),
         MONTH_FIRST("Mes/día"),
         SHOW("Ver cuáles"),

@@ -64,6 +64,24 @@ class OpenAndSaveTest {
     }
 
     @Test
+    @DisplayName("SPEC 140: the saved configuration tells that the amounts were compared as text")
+    void theSavedConfigurationTellsAboutAmounts() throws IOException {
+        Path right = csv("right.csv", List.of("DNI,MONTO", "107,1234.50", "112,30.50", "125,40.50"));
+        Path left = csv("left.csv", List.of("DNI,MONTO", "107,\"1,234.50\"", "112,abc", "125,40.50"));
+        ReviewStep review = proposal(left, right);
+        Path file = SavedFile.CONFIG.save(tempDir.resolve("a.yml"), compare(review), DATE);
+        assertEquals("# MONTO se comparó como Texto, sin tolerancia ni suma, sin confirmar.",
+                Files.readAllLines(file).get(0));
+
+        // As an amount, the console also needs the separator.
+        review.answer(review.notices().get(0).id(), Notice.Answer.USE_AMOUNT);
+        file = SavedFile.CONFIG.save(tempDir.resolve("b.yml"), compare(review), DATE);
+        ComparisonConfig saved = new ConfigReader().read(file);
+        assertEquals(1, new FileComparison().run(saved).invalidAmountsLeft().size());
+        assertEquals("name:", Files.readAllLines(file).get(0).substring(0, 5));
+    }
+
+    @Test
     void savesTheExcel() throws IOException {
         ResultView view = example();
         assertEquals("collections-report_contra_collections_20260105_090807.xlsx",

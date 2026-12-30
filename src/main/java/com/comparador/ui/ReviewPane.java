@@ -20,6 +20,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
@@ -377,6 +378,8 @@ class ReviewPane extends StepPane {
 
     private Button button(String text, Runnable action) {
         Button button = new Button(text);
+        // A long notice takes more lines instead of cutting its buttons.
+        button.setMinWidth(Region.USE_PREF_SIZE);
         button.setOnAction(event -> {
             action.run();
             // Its row was drawn again without it, so the keyboard would stay nowhere.

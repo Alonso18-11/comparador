@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -65,6 +67,7 @@ class ReviewStep {
     /** With more, nobody would review them. */
     private static final int MAX_DOUBTFUL_NOTICES = 10;
     private static final int MAX_ROWS_SHOWN = 5;
+    private static final int MAX_VALUE_SHOWN = 30;
     /** Only used by the console, if the configuration is saved. It is taken from the folder of the configuration. */
     private static final Path REPORTS = Path.of("reports");
 
@@ -126,6 +129,7 @@ class ReviewStep {
                 notices.add(suggestionNotice(columns));
             }
         }
+        proposal.matches().forEach(match -> addNotAmounts(notices, match));
         addDateNotice(notices, "left", proposal.left(), "izquierda");
         addDateNotice(notices, "right", proposal.right(), "derecha");
         addDoubtfulRows(notices, "left", proposal.left(), "izquierda");
@@ -153,13 +157,17 @@ class ReviewStep {
         if (suggestion.isPresent() && answer == Answer.COMPARE) {
             accept(suggestion.get());
         }
+        if (answer == Answer.USE_AMOUNT) {
+            rowsAskedBy(id).forEach(row -> row.type = ColumnRule.Type.AMOUNT);
+        }
         answers.put(id, answer);
     }
 
-    /** Asks again. A pair that was accepted is no longer compared. */
+    /** Asks again. A pair that was accepted is no longer compared, and an amount is text again. */
     void takeBack(String id) {
         suggestion(id).map(ComparisonProposal.Suggestion::columns).ifPresent(columns ->
                 List.copyOf(compared).stream().filter(row -> row.isFor(columns)).forEach(this::remove));
+        rowsAskedBy(id).forEach(row -> row.type = ColumnRule.Type.TEXT);
         answers.remove(id);
     }
 
@@ -194,6 +202,8 @@ class ReviewStep {
         if (proposal.right().ambiguousDates() && !answers.containsKey(datesId("right"))) {
             unconfirmed.add("Las fechas de la derecha se leyeron como día/mes, sin confirmar.");
         }
+        proposal.matches().stream().filter(this::isAskedAsText).forEach(match -> unconfirmed.add(
+                names(match.columns()) + " se comparó como Texto, sin tolerancia ni suma, sin confirmar."));
         return unconfirmed;
     }
 
@@ -224,8 +234,10 @@ class ReviewStep {
         }).toList();
         return new ComparisonConfig(
                 proposal.name(),
-                source("left", proposal.left()),
-                source("right", proposal.right()),
+                source("left", proposal.left(), needsThousands(match -> match.columns().left(), row -> row.left,
+                        found -> found.left().needsThousands())),
+                source("right", proposal.right(), needsThousands(match -> match.columns().right(), row -> row.right,
+                        found -> found.right().needsThousands())),
                 key.stream().map(row -> row.left).toList(),
                 key.stream().map(row -> row.right).toList(),
                 key.stream().map(row -> row.type).toList(),
@@ -253,11 +265,19 @@ class ReviewStep {
                 .map(row -> row.left).distinct().toList();
     }
 
-    private TableSource source(String id, ProposedSide side) {
+    /** True if a column that was proposed as text is now an amount, and its amounts have that separator. */
+    private boolean needsThousands(Function<ComparisonProposal.Match, String> proposed,
+            Function<ColumnsRow, String> current, Predicate<ComparisonProposal.NotAmounts> needed) {
+        return proposal.matches().stream().filter(match -> match.notAmounts().filter(needed).isPresent())
+                .anyMatch(match -> compared.stream().anyMatch(row -> row.type == ColumnRule.Type.AMOUNT
+                        && proposed.apply(match).equals(current.apply(row))));
+    }
+
+    private TableSource source(String id, ProposedSide side, boolean withThousands) {
         List<String> ignored = askedRows(side).stream()
                 .filter(rows -> isIgnored(rowsId(id, rows)))
                 .map(DoubtfulRows::text).toList();
-        return side.source(ignored, answers.get(datesId(id)) == Answer.MONTH_FIRST);
+        return side.source(ignored, answers.get(datesId(id)) == Answer.MONTH_FIRST, withThousands);
     }
 
     private boolean isIgnored(String id) {
@@ -315,6 +335,67 @@ class ReviewStep {
         }
         return Notice.pending(id, names + " no se están comparando. ¿Son la misma columna?",
                 Answer.COMPARE, Answer.DO_NOT_COMPARE);
+    }
+
+    private void addNotAmounts(List<Notice> notices, ComparisonProposal.Match match) {
+        Optional<ColumnRule.Type> type = compared.stream().filter(row -> row.isFor(match.columns()))
+                .map(row -> row.type).findFirst();
+        if (match.notAmounts().isEmpty() || type.isEmpty() || type.get() == ColumnRule.Type.DATE) {
+            return;
+        }
+        String id = amountsId(match.columns());
+        String names = names(match.columns());
+        List<String> values = new ArrayList<>();
+        match.notAmounts().get().left().values().forEach(odd -> values.add(describe(odd, "izquierda")));
+        match.notAmounts().get().right().values().forEach(odd -> values.add(describe(odd, "derecha")));
+        boolean one = values.size() == 1;
+        int hidden = values.size() - MAX_ROWS_SHOWN;
+        String shown = values.stream().limit(MAX_ROWS_SHOWN).collect(Collectors.joining(", "))
+                + (hidden > 0 ? " y " + hidden + " más" : "") + ".";
+
+        if (match.columns().type() == ColumnRule.Type.AMOUNT) {
+            // Once it is text, they are compared like any other one.
+            if (type.get() == ColumnRule.Type.AMOUNT) {
+                addInformation(notices, id, names + (one ? " tiene 1 valor que no es un monto: "
+                        : " tiene " + values.size() + " valores que no son montos: ") + shown
+                        + (one ? " No va a cuadrar." : " No van a cuadrar."));
+            }
+        } else if (type.get() == ColumnRule.Type.AMOUNT) {
+            notices.add(Notice.decided(id, names + " se compara como Monto. Lo que no es un monto saldrá como valor"
+                    + " inválido."));
+        } else if (answers.get(id) == Answer.KEEP_TEXT) {
+            notices.add(Notice.decided(id, names + " se compara como Texto, sin tolerancia ni suma."));
+        } else {
+            notices.add(Notice.pending(id, names + " parece una columna de montos, pero tiene "
+                    + (one ? "1 valor que no lo es: " : values.size() + " valores que no lo son: ") + shown
+                    + " Se compara como Texto, sin tolerancia ni suma.", Answer.USE_AMOUNT, Answer.KEEP_TEXT));
+        }
+    }
+
+    private static String describe(ComparisonProposal.OddValue odd, String side) {
+        String value = odd.value().length() <= MAX_VALUE_SHOWN
+                ? odd.value() : odd.value().substring(0, MAX_VALUE_SHOWN) + "…";
+        return "'" + value + "' en la fila " + odd.row() + " de la " + side;
+    }
+
+    /** True if the question of its amounts has no answer, so it is still text. */
+    private boolean isAskedAsText(ComparisonProposal.Match match) {
+        return match.notAmounts().isPresent() && match.columns().type() == ColumnRule.Type.TEXT
+                && answers.get(amountsId(match.columns())) != Answer.KEEP_TEXT
+                && compared.stream().anyMatch(row -> row.isFor(match.columns()) && row.type == ColumnRule.Type.TEXT);
+    }
+
+    private List<ColumnsRow> rowsAskedBy(String id) {
+        return compared.stream().filter(row -> proposal.matches().stream().map(ComparisonProposal.Match::columns)
+                .anyMatch(columns -> row.isFor(columns) && amountsId(columns).equals(id))).toList();
+    }
+
+    private static String names(Columns columns) {
+        return columns.left().equals(columns.right()) ? columns.left() : columns.left() + " con " + columns.right();
+    }
+
+    private static String amountsId(Columns columns) {
+        return "amounts-" + columns.left() + "\n" + columns.right();
     }
 
     private void addDateNotice(List<Notice> notices, String sideId, ProposedSide side, String name) {
