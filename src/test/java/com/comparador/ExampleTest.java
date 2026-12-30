@@ -69,4 +69,18 @@ class ExampleTest {
         assertEquals(List.of(false, false, true),
                 result.totals().sums().stream().map(sums -> sums.match()).toList());
     }
+
+    @Test
+    void monthsExampleJoinsSheetsAndAcceptsEquivalents() {
+        ComparisonResult result =
+                new FileComparison().run(new ConfigReader().read(Path.of("examples", "example-months.yml")));
+
+        assertFalse(result.matches());
+        assertEquals(2, result.left().table().sheets().size());
+        assertEquals(List.of(new RecordKey(List.of("09120045", "1"))), result.onlyInLeft());
+        assertEquals(List.of(new RecordKey(List.of("70011223", "1"))), result.onlyInRight());
+        assertEquals(List.of(new RecordKey(List.of("07773312", "1")), new RecordKey(List.of("31860427", "2"))),
+                result.differences().stream().map(difference -> difference.key()).toList());
+        assertEquals(8, result.equivalents());
+    }
 }

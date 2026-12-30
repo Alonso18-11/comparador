@@ -1,0 +1,33 @@
+# Datos inventados. Ejecutar desde la carpeta del proyecto:
+#   java -jar target/comparador.jar examples/example-months.yml
+name: "Pagos por mes"
+left:
+  type: excel
+  path: "examples/report-months.xlsx"
+  sheets: ["Enero", "Febrero"]   # se leen como una sola tabla
+right:
+  path: "examples/payments.csv"
+  delimiter: ";"
+  firstRow: 3                    # la fila 1 es el título
+  skipRows: ["SUBTOTAL", "Generado el"]
+  totalLabel: "TOTAL"
+key:
+  left: ["DNI", "CUOTA"]
+  right: ["DOCUMENTO", "NRO_CUOTA"]
+compare:
+  - left: "MONTO"
+    right: "IMPORTE"
+    type: amount
+  - left: "ESTADO"
+    right: "EST"
+    type: text
+    equivalents:                 # cada lado escribe el estado de otra forma
+      - ["PAGADO", "PAG"]
+      - ["PENDIENTE", "PEN"]
+      - ["VENCIDO", "VEN"]
+totals:
+  left: "MONTO"
+  right: "IMPORTE"
+report:
+  path: "reports/"
+  excel: true

@@ -193,6 +193,42 @@ Este ejemplo también genera un `.xlsx`. Su hoja "Registros" lista todos, con lo
 | Solo en derecha | 02468135 | 1 | | 24.9 |
 | Igual | 04172893 | 1 | 52.35 | 52.35 |
 
+## Ejemplo: varias hojas contra un CSV irregular
+
+[report-months.xlsx](examples/report-months.xlsx) es un reporte inventado con una hoja por mes. [payments.csv](examples/payments.csv) tiene título, subtotales y una nota final, y abrevia los estados: `PAG` en vez de `PAGADO`.
+
+```
+java -jar target/comparador.jar examples/example-months.yml
+```
+
+```
+Izquierda:   examples\report-months.xlsx (hojas Enero, Febrero)
+Derecha:     examples\payments.csv
+
+                              Izquierda            Derecha
+Registros                            10                 10
+  Hoja Enero                          5
+  Hoja Febrero                        5
+Filas ignoradas                       0                  5
+Suma de montos                  6024.84            6390.52
+Solo en este lado                     1                  1
+...
+Valores equivalentes                  8
+Diferencias                           2
+
+Resultado: NO CUADRA
+```
+
+```
+tipo,clave,fila,columna,valor_izquierdo,valor_derecho
+Solo en izquierda,09120045 | 1,Febrero!6,,,
+Solo en derecha,70011223 | 1,15,,,
+Diferencia,07773312 | 1,,MONTO / IMPORTE,1301.9,1310.90
+Diferencia,31860427 | 2,,ESTADO / EST,PENDIENTE,PAG
+```
+
+`PENDIENTE` contra `PAG` sí es una diferencia real: no están en el mismo grupo de valores equivalentes.
+
 ## Configuración
 
 ```yaml
