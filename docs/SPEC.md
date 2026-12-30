@@ -16,7 +16,9 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 |---|---|---|
 | 1 | CSV contra CSV, por línea de comandos, con reporte | **Terminada** |
 | 2 | CSV contra resultado de una query por JDBC (base local de práctica) | **Terminada** (sección 8) |
-| 3 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
+| 3 | Leer Excel `.xlsx`, comparar fechas y aceptar montos con separador de miles | **Hacer ahora** (sección 9) |
+| 4 | Totales de varias columnas y reporte de salida en Excel | Pendiente |
+| 5 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
 
@@ -79,7 +81,7 @@ Si ninguno de los dos archivos tiene registros, no hay nada que comparar: es un 
 ### 3.4 Reglas de comparación
 
 - Identificadores y columnas `text`: comparación de texto exacta, después de recortar espacios. Los ceros iniciales importan.
-- Columnas `amount`: se convierten a `BigDecimal` y se comparan con la tolerancia. Una diferencia exactamente igual a la tolerancia cuenta como igual. Solo se acepta punto decimal: un monto con coma (`1,234.50` o `736,20`) es inválido, no se adivina qué significa. Un monto que no se puede convertir es un error de datos y se reporta con su clave.
+- Columnas `amount`: se convierten a `BigDecimal` y se comparan con la tolerancia. Una diferencia exactamente igual a la tolerancia cuenta como igual. Solo se acepta punto decimal: un monto con coma (`1,234.50` o `736,20`) es inválido, no se adivina qué significa, salvo que se configure `thousandsSeparator` (sección 9.4). Un monto que no se puede convertir es un error de datos y se reporta con su clave.
 - Valores vacíos: vacío contra vacío es igual; vacío contra un valor es diferencia.
 - Clave vacía (todas sus columnas en blanco): es un error de datos. Se reporta con su fila, no se compara y el resultado es `NO CUADRA`.
 - Filas completamente vacías al final del archivo se ignoran.
@@ -218,3 +220,123 @@ Las configuraciones de la etapa 1 siguen funcionando sin cambios, porque `type` 
 - Conectarse a bases reales del banco.
 - Incluir drivers distintos de H2.
 - Ejecutar sentencias que modifiquen datos.
+
+## 9. Etapa 3 — Comparar reportes de Excel
+
+Cualquiera de los dos lados puede ser un archivo `.xlsx`. Se puede comparar contra un CSV, una query u otro Excel. El objetivo es no tener que preparar el reporte a mano antes de compararlo.
+
+Los archivos se leen con Apache POI. Nunca se modifican.
+
+### 9.1 Entrada
+
+```yaml
+left:
+  type: excel                 # csv | query | excel; por defecto csv
+  path: "data/reporte.xlsx"
+  sheet: "Cuotas"             # opcional si el archivo tiene una sola hoja
+  firstRow: 3                 # opcional, por defecto 1: fila de Excel donde empieza la tabla
+  header: true                # opcional, por defecto true: si firstRow es la cabecera
+  totalLabel: "TOTAL"         # opcional: texto con el que empieza la fila de totales
+  thousandsSeparator: ","     # opcional: solo si los montos vienen como texto con separador de miles
+  dateFormat: "dd/MM/yyyy"    # opcional, este es el valor por defecto: formato de las fechas que son texto
+compare:
+  - left: "MONTO"
+    right: "IMPORTE"
+    type: amount
+  - left: "FECHA"
+    right: "FECHA_PAGO"
+    type: date                # amount | text | date
+```
+
+Las tres formas en que puede empezar un reporte:
+
+| El reporte tiene | Configuración |
+|---|---|
+| Cabecera en la fila 1 | Nada: es el valor por defecto |
+| Título encima y cabecera en la fila 3 | `firstRow: 3` |
+| Solo datos, sin título ni cabecera | `header: false`; las columnas se llaman `"1"`, `"2"`, `"3"`... |
+
+`thousandsSeparator` y `dateFormat` también se pueden usar en un CSV y en una query.
+
+### 9.2 Lectura de la hoja
+
+- Si el archivo tiene varias hojas y no se indica `sheet`, es un error (código `2`) que lista sus nombres. No se elige una sin avisar.
+- La "fila" de los reportes es el número de fila que muestra Excel.
+- Se leen también las filas y columnas ocultas o filtradas, porque siguen siendo datos.
+- Una celda que falta equivale a un valor vacío. Un dato en una columna sin nombre en la cabecera es un error (código `2`) que indica la fila.
+- Las filas vacías se tratan igual que en un CSV: al final se ignoran; en medio son claves vacías.
+- Con `totalLabel`, la fila cuya primera celda con datos empieza con ese texto (sin distinguir mayúsculas) no se compara ni se suma. Si no existe, no pasa nada, porque no todos los reportes la traen. Si hay datos después de ella, es un error (código `2`): podrían quedar registros sin comparar.
+- Sin `totalLabel`, la fila de totales se trata como un registro más.
+
+### 9.3 Valores de las celdas
+
+- Una celda de texto se lee tal cual, sin los espacios de los extremos. Se quita también el espacio "duro" (`U+00A0`), que Excel muestra igual que uno normal.
+- Una celda numérica se lee como `BigDecimal`, con el valor guardado y no con el que se ve en pantalla: si se guardó `1200.349` y se ve `1200.35`, se compara `1200.349`. Se redondea a 15 dígitos significativos, que es la precisión de Excel.
+- Un DNI guardado como número ya perdió el cero inicial: sale como diferencia y la herramienta no lo completa.
+- Una celda con formato de fecha se lee como `2026-03-05`, o `2026-03-05 14:30:00` si tiene hora.
+- De una fórmula se usa el último resultado guardado; la herramienta no recalcula. Si no hay resultado guardado, es un error (código `2`) que indica la celda.
+- Un error de Excel (`#N/A`, `#REF!`) se lee como ese texto. En una columna de monto o de fecha se reporta como inválido.
+
+### 9.4 Montos que vienen como texto
+
+- `1200.35` guardado como texto y `1200.35` guardado como número son iguales.
+- Un texto con separador de miles (`1,200.35`) solo se acepta si se configura `thousandsSeparator`, y solo si los grupos son de tres dígitos: `12,00.35` y `736,20` siguen siendo inválidos.
+- `thousandsSeparator` solo admite la coma. El punto decimal no cambia.
+- Un monto con símbolo de moneda u otro texto (`S/ 1200.35`) se reporta como monto inválido, con su clave y su fila.
+
+### 9.5 Fechas
+
+- Una columna `date` compara el día, el mes y el año. La hora se ignora; si importa, se usa `text`.
+- Una fecha de texto se lee con `dateFormat`. También se acepta siempre `2026-03-05`, porque no es ambigua.
+- No se adivina el orden: con `dd/MM/yyyy`, `05/03/2026` es 5 de marzo.
+- Una fecha que no se puede leer o que no existe (`31/02/2026`) se reporta como "Fecha inválida", con su clave y su fila, y el resultado es `NO CUADRA`.
+- Vacío contra vacío es igual; vacío contra una fecha es diferencia.
+
+### 9.6 Archivos que no se pueden leer
+
+Son errores claros con código `2`: el formato antiguo `.xls`, un archivo con contraseña, uno dañado, uno que no es Excel y una hoja que no existe.
+
+### 9.7 Tamaño
+
+Los reportes van de cero a miles de filas o más. Debe poder comparar 100 000 filas sin configurar memoria adicional.
+
+### 9.8 Casos que deben probarse (JUnit)
+
+| # | Caso | Esperado |
+|---|---|---|
+| 40 | Excel contra un CSV con los mismos datos | CUADRA |
+| 41 | Cabecera en la fila 1; título encima; sin título ni cabecera | Los tres se leen bien, con la fila real de Excel en el detalle |
+| 42 | Varias hojas sin indicar `sheet`; hoja que no existe | Error que lista las hojas, código de salida 2 |
+| 43 | Fila de totales con `totalLabel`; reporte sin ella | No se compara ni se suma; sin ella, se lee igual |
+| 44 | Datos después de la fila de totales | Error con la fila, código de salida 2 |
+| 45 | DNI `04172893` guardado como texto y como número | Como texto, igual; como número, distinto |
+| 46 | Monto `1200.35` guardado como número y como texto | Iguales |
+| 47 | Texto `1,200.35` con `thousandsSeparator` y sin él | Con él, igual a `1200.35`; sin él, monto inválido |
+| 48 | `12,00.35`, `736,20` y `S/ 1200.35`, aun con `thousandsSeparator` | Monto inválido con su clave y fila |
+| 49 | Fecha como texto `05/03/2026`, celda de fecha y `2026-03-05` | Iguales |
+| 50 | Fechas distintas | NO CUADRA, 1 diferencia con ambos valores |
+| 51 | `31/02/2026` y un texto que no es fecha | Fecha inválida con su clave y fila |
+| 52 | Texto con espacios normales y espacio duro en los extremos | Se ignoran |
+| 53 | Fórmula con resultado guardado, sin él y con `#N/A` | Se usa el resultado; sin él, error con código 2; `#N/A` es monto inválido |
+| 54 | Filas y columnas ocultas | Se leen |
+| 55 | Dato en una columna sin nombre | Error con la fila, código de salida 2 |
+| 56 | Excel sin registros | Contra uno con registros, NO CUADRA; contra uno sin registros, código de salida 2 |
+| 57 | `.xls`, con contraseña, dañado o que no es Excel | Error claro, código de salida 2 |
+| 58 | 100 000 filas | Termina bien con la memoria por defecto |
+
+### 9.9 Orden de trabajo
+
+1. Montos con separador de miles (casos 47 y 48), en CSV.
+2. Columnas `date` (casos 49, 50 y 51), en CSV y query.
+3. Leer una hoja de Excel (casos 41, 45, 46, 52, 53, 54, 55 y 57).
+4. Hojas, fila de totales y configuración YAML (casos 42, 43 y 44).
+5. Comparación completa y tamaño (casos 40, 56 y 58), más los casos 47 a 51 con Excel.
+6. Ejemplo con un Excel inventado y README.
+
+### 9.10 Fuera de alcance (etapa 3)
+
+- Leer `.xls`, `.xlsm`, PDF o archivos con contraseña.
+- Recalcular fórmulas.
+- Comparar colores, formatos o comentarios de las celdas.
+- Detectar sola dónde empieza la tabla.
+- Comparar varias hojas en una sola ejecución.
