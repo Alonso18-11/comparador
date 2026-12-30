@@ -65,10 +65,11 @@ class ReviewStep {
     /** With more, nobody would review them. */
     private static final int MAX_DOUBTFUL_NOTICES = 10;
     private static final int MAX_ROWS_SHOWN = 5;
-    /** The interface only writes the files that the user asks for, so this folder is never used. */
+    /** Only used by the console, if the configuration is saved. It is taken from the folder of the configuration. */
     private static final Path REPORTS = Path.of("reports");
 
     private final ComparisonProposal proposal;
+    private final Optional<ComparisonConfig> opened;
     final List<ColumnsRow> key = new ArrayList<>();
     final List<ColumnsRow> compared = new ArrayList<>();
     final List<EquivalentRow> equivalents = new ArrayList<>();
@@ -76,8 +77,34 @@ class ReviewStep {
 
     ReviewStep(ComparisonProposal proposal) {
         this.proposal = proposal;
+        opened = Optional.empty();
         proposal.key().forEach(columns -> key.add(new ColumnsRow(columns)));
         proposal.matches().forEach(match -> compared.add(new ColumnsRow(match.columns())));
+    }
+
+    private ReviewStep(ComparisonConfig config, List<String> leftColumns, List<String> rightColumns) {
+        proposal = ComparisonProposal.of(config, leftColumns, rightColumns);
+        opened = Optional.of(config);
+        proposal.key().forEach(columns -> key.add(new ColumnsRow(columns)));
+        for (ColumnRule rule : config.rules()) {
+            ColumnsRow row = new ColumnsRow(rule.left(), rule.right(), rule.type());
+            if (rule.type() == ColumnRule.Type.AMOUNT) {
+                row.tolerance = rule.tolerance().toPlainString();
+            }
+            compared.add(row);
+            // Pairs with a value in common are the same group again when comparing.
+            rule.equivalents().forEach(group -> group.stream().skip(1).forEach(value ->
+                    equivalents.add(new EquivalentRow(rule.left(), group.get(0), value))));
+        }
+    }
+
+    /**
+     * To review a configuration that was opened.
+     *
+     * @param leftColumns columns of the left file, read as the configuration says
+     */
+    static ReviewStep open(ComparisonConfig config, List<String> leftColumns, List<String> rightColumns) {
+        return new ReviewStep(config, leftColumns, rightColumns);
     }
 
     ComparisonProposal proposal() {
@@ -203,10 +230,21 @@ class ReviewStep {
                 key.stream().map(row -> row.right).toList(),
                 key.stream().map(row -> row.type).toList(),
                 rules,
-                compared.stream().filter(row -> row.type == ColumnRule.Type.AMOUNT)
-                        .map(row -> new TotalColumns(row.left, row.right)).toList(),
-                REPORTS,
-                false);
+                totals(rules),
+                opened.map(ComparisonConfig::reportDirectory).orElse(REPORTS),
+                opened.map(ComparisonConfig::excelReport).orElse(false));
+    }
+
+    /** Every amount, unless a configuration chose others and its amounts are still the same. */
+    private List<TotalColumns> totals(List<ColumnRule> rules) {
+        List<TotalColumns> amounts = amounts(rules);
+        return opened.filter(config -> Set.copyOf(amounts(config.rules())).equals(Set.copyOf(amounts)))
+                .map(ComparisonConfig::totals).orElse(amounts);
+    }
+
+    private static List<TotalColumns> amounts(List<ColumnRule> rules) {
+        return rules.stream().filter(rule -> rule.type() == ColumnRule.Type.AMOUNT)
+                .map(rule -> new TotalColumns(rule.left(), rule.right())).toList();
     }
 
     /** Columns of the left file that can have equivalent values. */

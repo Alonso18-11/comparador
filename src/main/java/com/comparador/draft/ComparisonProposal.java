@@ -1,6 +1,7 @@
 package com.comparador.draft;
 
 import com.comparador.compare.ColumnRule;
+import com.comparador.config.ComparisonConfig;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -62,6 +63,26 @@ public record ComparisonProposal(
                         columns(l, r, suggestion.columns(), suggestion.type()), suggestion.equivalents())).toList(),
                 proposal.lostZeros().stream().map(record -> new LostZero(
                         text(record.left()), text(record.right()))).toList());
+    }
+
+    /**
+     * What a configuration that was already reviewed says, to change it. Nothing is guessed from the files.
+     *
+     * @param leftColumns columns of the left file, read as the configuration says
+     * @param rightColumns the same for the right one
+     */
+    public static ComparisonProposal of(
+            ComparisonConfig config, List<String> leftColumns, List<String> rightColumns) {
+        return new ComparisonProposal(
+                config.name(),
+                ProposedSide.of(config.left(), leftColumns),
+                ProposedSide.of(config.right(), rightColumns),
+                IntStream.range(0, config.leftKey().size()).mapToObj(i -> new Columns(
+                        config.leftKey().get(i), config.rightKey().get(i), config.keyTypes().get(i))).toList(),
+                config.rules().stream()
+                        .map(rule -> new Match(new Columns(rule.left(), rule.right(), rule.type()), false)).toList(),
+                List.of(),
+                List.of());
     }
 
     private static Columns columns(List<String> left, List<String> right, Proposal.Pair pair, ColumnRule.Type type) {

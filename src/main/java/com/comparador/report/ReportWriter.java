@@ -27,7 +27,7 @@ public class ReportWriter {
     /** Returns the files written. */
     public List<Path> write(ComparisonConfig config, ComparisonResult result, String summary, LocalDateTime date) {
         Path directory = config.reportDirectory();
-        String baseName = safeFileName(config.name()) + "_" + TIMESTAMP.format(date);
+        String baseName = baseName(config, date);
         Path detailFile = directory.resolve(baseName + ".csv");
         Path summaryFile = directory.resolve(baseName + ".txt");
         try {
@@ -47,6 +47,23 @@ public class ReportWriter {
             throw new ComparatorException("No se pudieron guardar los reportes en " + directory
                     + ". Revisa que la carpeta exista y que tengas permiso de escritura.", e);
         }
+    }
+
+    /** Saves only the result in Excel, with every record, in a file chosen by the user. */
+    public void writeExcel(Path file, ComparisonConfig config, ComparisonResult result, LocalDateTime date) {
+        try {
+            new ExcelReport().write(file, config, result, new SummaryReport().create(config, result, date));
+        } catch (FileAlreadyExistsException e) {
+            throw new ComparatorException("No se guardó el Excel porque ya existe: " + file, e);
+        } catch (IOException e) {
+            throw new ComparatorException("No se pudo guardar el Excel en " + file
+                    + ". Revisa que la carpeta exista y que tengas permiso de escritura.", e);
+        }
+    }
+
+    /** Name for a file of this comparison, without extension. The date keeps it from being repeated. */
+    public static String baseName(ComparisonConfig config, LocalDateTime date) {
+        return safeFileName(config.name()) + "_" + TIMESTAMP.format(date);
     }
 
     private void writeDetail(Path file, List<List<String>> lines) throws IOException {

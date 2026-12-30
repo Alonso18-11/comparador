@@ -31,4 +31,10 @@ public record ComparisonConfig(
         this(name, left, right, leftKey, rightKey, Collections.nCopies(leftKey.size(), ColumnRule.Type.TEXT), rules,
                 totals, reportDirectory, false);
     }
+
+    /** The same comparison with other files. */
+    public ComparisonConfig withSources(TableSource newLeft, TableSource newRight) {
+        return new ComparisonConfig(name, newLeft, newRight, leftKey, rightKey, keyTypes, rules, totals,
+                reportDirectory, excelReport);
+    }
 }

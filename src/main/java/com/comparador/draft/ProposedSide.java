@@ -7,6 +7,7 @@ import com.comparador.data.RecordFilter;
 import com.comparador.data.TableSource;
 import com.comparador.data.ValueFormat;
 import com.comparador.excel.ExcelSource;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -38,13 +39,31 @@ public final class ProposedSide {
     private final List<String> sheets;
     private final Proposal.Side side;
     private final List<DoubtfulRows> doubtfulRows;
+    /** Present if a configuration already says how to read the file. */
+    private final Optional<TableSource> decided;
 
     /** @param sheets the chosen ones, or empty if the file does not have several */
     ProposedSide(FileLayout layout, List<String> sheets, Proposal.Side side) {
+        this(layout, sheets, side, Optional.empty());
+    }
+
+    private ProposedSide(
+            FileLayout layout, List<String> sheets, Proposal.Side side, Optional<TableSource> decided) {
+        this.decided = decided;
         this.layout = layout;
         this.sheets = sheets;
         this.side = side;
         this.doubtfulRows = groupDoubtfulRows();
+    }
+
+    /** A side about which there is nothing to ask. */
+    static ProposedSide of(TableSource source, List<String> columns) {
+        FileLayout layout = new FileLayout(Path.of(""), Optional.empty(), Optional.empty(), 1, true, Map.of(),
+                List.of(), columns, List.of(), List.of());
+        FormatDetector.Formats formats =
+                new FormatDetector.Formats(false, Optional.empty(), FormatDetector.DateOrder.CLEAR);
+        return new ProposedSide(layout, List.of(), new Proposal.Side(columns, formats, 0, List.of(), List.of()),
+                Optional.of(source));
     }
 
     /** The ones that can be used in a comparison: without the unnamed and the repeated ones. */
@@ -90,6 +109,9 @@ public final class ProposedSide {
      * @param monthFirst true to read ambiguous dates as month/day
      */
     public TableSource source(List<String> ignoredTexts, boolean monthFirst) {
+        if (decided.isPresent()) {
+            return decided.get();
+        }
         List<String> skipRows = new ArrayList<>(layout.totalRows().keySet());
         skipRows.addAll(ignoredTexts);
         int firstRow = Math.toIntExact(layout.firstRow());

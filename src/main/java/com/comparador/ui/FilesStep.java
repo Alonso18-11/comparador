@@ -1,10 +1,42 @@
 package com.comparador.ui;
 
+import java.util.Optional;
+
 /** State of the first step: both files. */
 class FilesStep {
 
     final FileSide left = new FileSide();
     final FileSide right = new FileSide();
+
+    private OpenedConfig opened;
+
+    /** The files still have to be read. */
+    void open(OpenedConfig config) {
+        opened = config;
+        left.readAs(config.config().left());
+        right.readAs(config.config().right());
+    }
+
+    /** Keeps the files, which have to be read again. */
+    void closeConfig() {
+        opened = null;
+        left.readAsFound();
+        right.readAsFound();
+    }
+
+    Optional<OpenedConfig> opened() {
+        return Optional.ofNullable(opened);
+    }
+
+    /** What to review if a configuration is open: nothing has to be proposed. Only if it is possible to continue. */
+    Optional<ReviewStep> openedReview() {
+        return opened().map(config -> {
+            ConfiguredFile leftFile = left.configured().orElseThrow();
+            ConfiguredFile rightFile = right.configured().orElseThrow();
+            return ReviewStep.open(config.config().withSources(leftFile.source(), rightFile.source()),
+                    leftFile.columns(), rightFile.columns());
+        });
+    }
 
     boolean canContinue() {
         return left.selection().isPresent() && right.selection().isPresent();

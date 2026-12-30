@@ -713,7 +713,8 @@ Ninguno cambia el resultado de una comparación.
 - **Fila en la tabla de problemas.** Se muestra siempre que se conozca, también en diferencias y ceros perdidos, aunque la imagen tenga una raya. Una clave duplicada muestra todas sus filas.
 - **Sumas.** Se suman todas las columnas de tipo Monto. Si se abrió una configuración con otros `totals`, se respetan mientras no se cambien las columnas de monto.
 - **Guardar.** Nunca se reemplaza un archivo existente, como en la consola. Windows puede preguntar antes si se quiere reemplazar: aunque se responda que sí, no se guarda, y el mensaje explica que hay que elegir otro nombre. El nombre propuesto lleva fecha y hora.
-- **Configuración guardada.** Usa rutas completas, para que funcione desde cualquier carpeta, y propone un nombre terminado en `.local.yml`, que Git ignora.
+- **Configuración abierta.** Los archivos se leen con las opciones del `.yml`, sin volver a detectarlas ni preguntar: ya se revisó. Por eso las hojas se muestran, pero no se eligen. Si se busca otro archivo (porque falta, o para repetir la comparación con datos nuevos), se usan las mismas opciones. La pantalla 1 muestra el nombre de la configuración, y `Quitar configuración` vuelve a detectar todo en los mismos archivos. Las rutas relativas parten de la carpeta donde se abrió el programa, como en la consola.
+- **Configuración guardada.** Si quedaron fechas ambiguas sin confirmar, lo dice en un comentario. La carpeta de reportes, que solo usa la consola, es `reports/` junto al `.yml`. Usa rutas completas, para que funcione desde cualquier carpeta, y propone un nombre terminado en `.local.yml`, que Git ignora.
 - **Opciones que la interfaz no muestra** (separador, codificación, cabecera, primera fila, `totalLabel`): se conservan al abrir y guardar una configuración. Para corregirlas se edita el `.yml`.
 
 ### 13.5 Casos que deben probarse (JUnit, sin abrir ventanas)

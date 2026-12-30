@@ -1,5 +1,6 @@
 package com.comparador.ui;
 
+import java.nio.file.Path;
 import javafx.geometry.VPos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -8,12 +9,14 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.RowConstraints;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser.ExtensionFilter;
 
 /** First step: choosing both files. */
 class FilesPane extends StepPane {
 
     final FilesStep step = new FilesStep();
     private final Runnable onChange;
+    private final Button removeConfig = new Button("Quitar configuración");
 
     final FileSidePane left;
     final FileSidePane right;
@@ -37,15 +40,33 @@ class FilesPane extends StepPane {
         setCenter(content);
 
         Button openConfig = new Button("Abrir configuración…");
-        // Available from step 5 of the stage.
-        openConfig.setDisable(true);
-        secondaryActions.getChildren().add(openConfig);
+        openConfig.setOnAction(event -> chooseConfig());
+        removeConfig.setOnAction(event -> {
+            step.closeConfig();
+            left.reload();
+            right.reload();
+        });
+        secondaryActions.getChildren().addAll(openConfig, removeConfig);
 
         primary.setOnAction(event -> onNext.run());
         update();
     }
 
+    private void chooseConfig() {
+        Dialogs.openFile(getScene(), "Abrir configuración", new ExtensionFilter("Configuración", "*.yml", "*.yaml"))
+                .ifPresent(this::openConfig);
+    }
+
+    void openConfig(Path file) {
+        Background.run("open-config", () -> OpenedConfig.read(file), config -> {
+            step.open(config);
+            left.choose(ConfiguredFile.pathOf(config.config().left()));
+            right.choose(ConfiguredFile.pathOf(config.config().right()));
+        }, error -> Dialogs.message(getScene(), "No se pudo abrir la configuración", UserMessage.of(error)));
+    }
+
     void clear() {
+        step.closeConfig();
         left.clear();
         right.clear();
     }
@@ -71,7 +92,10 @@ class FilesPane extends StepPane {
     }
 
     private void update() {
-        status.setText(step.status());
+        String config = step.opened().map(opened -> "Configuración: " + opened.file().getFileName() + ". ").orElse("");
+        status.setText(config + step.status());
+        removeConfig.setVisible(!config.isEmpty());
+        removeConfig.setManaged(!config.isEmpty());
         primary.setDisable(!step.canContinue());
         onChange.run();
     }

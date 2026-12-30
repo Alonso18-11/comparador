@@ -52,7 +52,7 @@ Alturas: botones 28 px, filas de tabla 25 px, celdas editables 28 px. Radio de e
 - Excel con varias hojas: casillas para elegir una o más. Hoy `init` se detiene con un error en ese caso; la interfaz tiene que preguntar.
 - Error que impide abrir el archivo (dañado, con contraseña, `.xls`, vacío): aparece en el panel de ese lado, con `Volver a cargar`. El otro lado no se pierde.
 - `Siguiente` se habilita con los dos archivos leídos. Si no, el mensaje de estado dice qué falta.
-- `Abrir configuración…` carga un `.yml` con sus archivos y opciones. Si uno de los archivos ya no está, lo dice y deja elegirlo. Si la configuración usa una query, explica que se ejecuta por línea de comandos.
+- `Abrir configuración…` carga un `.yml` con sus archivos y opciones. Si uno de los archivos ya no está, lo dice y deja elegirlo. Si la configuración usa una query, explica que se ejecuta por línea de comandos. Con una configuración abierta aparece `Quitar configuración`.
 - Texto fijo: "Tus archivos no salen de esta computadora."
 
 ### 5.2 Revisar la propuesta (`04-revisar.png`)

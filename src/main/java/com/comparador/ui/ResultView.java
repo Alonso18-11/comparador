@@ -46,6 +46,7 @@ class ResultView {
     private final ComparisonConfig config;
     private final ComparisonResult result;
     private final List<Columns> notCompared;
+    private final List<String> unconfirmed;
     private final List<String> notes = new ArrayList<>();
     private final List<Problem> problems = new ArrayList<>();
     private final Map<Group, Integer> counts = new EnumMap<>(Group.class);
@@ -63,6 +64,7 @@ class ResultView {
         this.config = config;
         this.result = result;
         this.notCompared = notCompared;
+        this.unconfirmed = unconfirmed;
         this.differences = new HashSet<>(result.differences());
         notes.addAll(new SummaryReport().notes(config, result));
         notes.addAll(unconfirmed);
@@ -99,6 +101,11 @@ class ResultView {
             return "Los registros coinciden, pero las sumas no.";
         }
         return problems.size() == 1 ? "1 problema encontrado" : problems.size() + " problemas encontrados";
+    }
+
+    /** Decisions taken for the user. */
+    List<String> unconfirmed() {
+        return unconfirmed;
     }
 
     /** What the user should know besides the problems. */

@@ -13,9 +13,7 @@ import java.util.function.Supplier;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
@@ -111,8 +109,15 @@ class ReviewPane extends StepPane {
     }
 
     /** Prepares the proposal, which can take several seconds. */
-    void load(FileSide left, FileSide right) {
+    void load(FilesStep files) {
         clear();
+        Optional<ReviewStep> opened = files.openedReview();
+        if (opened.isPresent()) {
+            show(opened.get());
+            return;
+        }
+        FileSide left = files.left;
+        FileSide right = files.right;
         int number = attempt;
         setCenter(message("Preparando la propuesta…", "secondary"));
         var leftFile = left.file();
@@ -242,13 +247,7 @@ class ReviewPane extends StepPane {
         title.getStyleClass().add("secondary");
         VBox content = new VBox(8, title, records);
 
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.initOwner(getScene().getWindow());
-        dialog.setTitle("Registros que perdieron los ceros iniciales");
-        dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().add(new ButtonType("Cerrar", ButtonType.CLOSE.getButtonData()));
-        dialog.show();
+        Dialogs.show(getScene(), "Registros que perdieron los ceros iniciales", content);
     }
 
     // Tables

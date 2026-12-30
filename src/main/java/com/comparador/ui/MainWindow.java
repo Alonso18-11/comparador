@@ -48,7 +48,7 @@ class MainWindow extends TabPane {
         int open = getSelectionModel().getSelectedIndex();
         steps.forEach(step -> step.setActive(steps.indexOf(step) == open));
         if (open == Step.REVIEW.ordinal() && review.isEmpty()) {
-            review.load(files.step.left, files.step.right);
+            review.load(files.step);
         }
     }
 

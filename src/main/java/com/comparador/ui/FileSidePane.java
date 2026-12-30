@@ -4,6 +4,8 @@ import com.comparador.draft.SourceFile;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -18,14 +20,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
+import javafx.stage.FileChooser.ExtensionFilter;
 
 /** One side of the first step: its file, and what was read from it or why it could not be read. */
 class FileSidePane extends VBox {
 
     private static final String NO_VALUE = "—";
-    /** Folder of the last file chosen in either side. Forgotten when the program closes. */
-    private static File lastFolder;
 
     private final String title;
     private final FileSide side;
@@ -69,14 +69,29 @@ class FileSidePane extends VBox {
     /** Reads the file without freezing the window. */
     void choose(Path path) {
         int attempt = side.startReading(path);
-        Background.run("read-file", () -> SourceFile.read(path), file -> {
-            side.loaded(attempt, file);
+        side.options().ifPresentOrElse(
+                options -> read(attempt, () -> ConfiguredFile.read(options, path), file -> side.loaded(attempt, file)),
+                () -> read(attempt, () -> SourceFile.read(path), file -> side.loaded(attempt, file)));
+        show();
+    }
+
+    private <T> void read(int attempt, Callable<T> reading, Consumer<T> onLoaded) {
+        Background.run("read-file", reading, file -> {
+            onLoaded.accept(file);
             show();
         }, error -> {
             side.failed(attempt, error);
             show();
         });
-        show();
+    }
+
+    /** Reads the same file again, if there is one. */
+    void reload() {
+        if (side.path() == null) {
+            show();
+        } else {
+            choose(side.path());
+        }
     }
 
     void clear() {
@@ -85,20 +100,10 @@ class FileSidePane extends VBox {
     }
 
     private void browse() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Elegir archivo: " + title);
-        chooser.getExtensionFilters().addAll(
+        Dialogs.openFile(getScene(), "Elegir archivo: " + title,
                 // .xls is offered too: choosing one explains how to convert it.
-                new FileChooser.ExtensionFilter("CSV o Excel", "*.csv", "*.txt", "*.xlsx", "*.xls"),
-                new FileChooser.ExtensionFilter("Todos los archivos", "*.*"));
-        if (lastFolder != null && lastFolder.isDirectory()) {
-            chooser.setInitialDirectory(lastFolder);
-        }
-        File file = chooser.showOpenDialog(getScene().getWindow());
-        if (file != null) {
-            lastFolder = file.getParentFile();
-            choose(file.toPath());
-        }
+                new ExtensionFilter("CSV o Excel", "*.csv", "*.txt", "*.xlsx", "*.xls"),
+                new ExtensionFilter("Todos los archivos", "*.*")).ifPresent(this::choose);
     }
 
     private void acceptFile(DragEvent event) {
@@ -153,7 +158,7 @@ class FileSidePane extends VBox {
         Label advice = new Label("Corrige el archivo, guárdalo y vuelve a cargarlo. También puedes buscar otro archivo.");
         advice.setWrapText(true);
         Button reload = new Button("Volver a cargar");
-        reload.setOnAction(event -> choose(side.path()));
+        reload.setOnAction(event -> reload());
         VBox text = new VBox(heading("No se pudo leer " + side.path().getFileName()), message, advice, reload);
         text.getStyleClass().add("error-content");
         HBox.setHgrow(text, Priority.ALWAYS);
@@ -177,7 +182,12 @@ class FileSidePane extends VBox {
         addFact(facts, "La tabla empieza en la fila", firstRow);
 
         VBox content = new VBox(facts);
-        if (!side.file().sheets().isEmpty()) {
+        if (side.configured().isPresent()) {
+            List<String> names = side.configured().get().sheets();
+            if (!names.isEmpty()) {
+                addFact(facts, names.size() == 1 ? "Hoja" : "Hojas", new Label(String.join(", ", names)));
+            }
+        } else if (!side.file().sheets().isEmpty()) {
             VBox sheets = new VBox(heading("Hojas que se van a usar"));
             sheets.getStyleClass().add("sheets");
             side.file().sheets().forEach(sheet -> sheets.getChildren().add(sheetOption(sheet)));

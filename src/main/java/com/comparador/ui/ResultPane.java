@@ -2,6 +2,8 @@ package com.comparador.ui;
 
 import com.comparador.FileComparison;
 import com.comparador.ui.Problem.Group;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -25,6 +27,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser.ExtensionFilter;
 
 /** Third step: the comparison in progress and its result. */
 class ResultPane extends StepPane {
@@ -68,9 +71,8 @@ class ResultPane extends StepPane {
         cancel.setOnAction(event -> onCancel.run());
         back.setOnAction(event -> onBack.run());
         restart.setOnAction(event -> onRestart.run());
-        // Available from step 5 of the stage.
-        primary.setDisable(true);
-        saveConfig.setDisable(true);
+        primary.setOnAction(event -> save(SavedFile.EXCEL, primary));
+        saveConfig.setOnAction(event -> save(SavedFile.CONFIG, saveConfig));
 
         progress = progress();
         detailSection = detailSection();
@@ -148,6 +150,31 @@ class ResultPane extends StepPane {
         filters.getSelectionModel().selectFirst();
         setCenter(content);
         showProblems();
+    }
+
+    private void save(SavedFile kind, Button button) {
+        LocalDateTime date = LocalDateTime.now();
+        Dialogs.saveFile(getScene(), kind.title, kind.proposedName(view, date),
+                new ExtensionFilter(kind.kind, "*" + kind.extension)).ifPresent(file -> save(kind, file, date, button));
+    }
+
+    /** With many records, the Excel file can take several seconds. */
+    void save(SavedFile kind, Path file, LocalDateTime date, Button button) {
+        ResultView saved = view;
+        button.setDisable(true);
+        status.setText("Guardando…");
+        Background.run("save", () -> kind.save(file, saved, date), written -> {
+            finishSaving(button);
+            Dialogs.message(getScene(), kind.title, kind.saved(written));
+        }, error -> {
+            finishSaving(button);
+            Dialogs.message(getScene(), "No se pudo guardar", UserMessage.of(error));
+        });
+    }
+
+    private void finishSaving(Button button) {
+        button.setDisable(false);
+        status.setText("");
     }
 
     private Node content() {

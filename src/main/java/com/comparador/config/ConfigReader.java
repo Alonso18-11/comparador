@@ -56,6 +56,11 @@ public class ConfigReader {
         this.environment = environment;
     }
 
+    /** For someone who only looks at the configuration: no password is read, so its queries cannot run. */
+    public static ConfigReader withoutPasswords() {
+        return new ConfigReader(variable -> "");
+    }
+
     public ComparisonConfig read(Path file) {
         ConfigSection root = new ConfigSection(file, "", parse(file))
                 .allowOnly(Set.of("name", "left", "right", "key", "compare", "totals", "report"));

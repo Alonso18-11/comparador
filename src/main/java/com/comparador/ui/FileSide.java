@@ -1,6 +1,7 @@
 package com.comparador.ui;
 
 import com.comparador.ComparatorException;
+import com.comparador.data.TableSource;
 import com.comparador.draft.SourceFile;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -17,14 +18,33 @@ class FileSide {
     private State state = State.EMPTY;
     private Path path;
     private SourceFile file;
+    private TableSource options;
+    private ConfiguredFile configured;
     private String error;
     private final List<String> chosenSheets = new ArrayList<>();
     private Optional<SourceFile.Selection> selection = Optional.empty();
     private Optional<String> sheetError = Optional.empty();
     private int attempt;
 
+    /** From now on, files are read as a configuration says, whatever the file. */
+    void readAs(TableSource source) {
+        options = source;
+    }
+
+    /** Files are looked at again to find out how to read them. */
+    void readAsFound() {
+        options = null;
+    }
+
+    /** Empty if there is no configuration. */
+    Optional<TableSource> options() {
+        return Optional.ofNullable(options);
+    }
+
     /** Forgets the file, even if it is still being read. */
     void clear() {
+        options = null;
+        configured = null;
         attempt++;
         state = State.EMPTY;
         path = null;
@@ -39,6 +59,7 @@ class FileSide {
     int startReading(Path newPath) {
         path = newPath;
         file = null;
+        configured = null;
         error = null;
         chosenSheets.clear();
         selection = Optional.empty();
@@ -61,6 +82,16 @@ class FileSide {
             chosenSheets.addAll(withRecords);
         }
         updateSelection();
+    }
+
+    /** The same for a file read as a configuration says. */
+    void loaded(int number, ConfiguredFile result) {
+        if (number != attempt) {
+            return;
+        }
+        configured = result;
+        state = State.READY;
+        selection = Optional.of(new SourceFile.Selection(result.records(), result.firstRow()));
     }
 
     void failed(int number, Throwable cause) {
@@ -104,7 +135,12 @@ class FileSide {
         return path;
     }
 
-    /** Only if the state is READY. */
+    /** Present if the state is READY and the file was read as a configuration says. */
+    Optional<ConfiguredFile> configured() {
+        return Optional.ofNullable(configured);
+    }
+
+    /** Only if the state is READY and there is no configuration. */
     SourceFile file() {
         return file;
     }
