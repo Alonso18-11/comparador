@@ -1,10 +1,10 @@
 # Comparador de datos para QA
 
-Herramienta de línea de comandos que compara dos archivos CSV, o un CSV contra el resultado de una query, e indica si **CUADRA** o **NO CUADRA**, con el detalle de las diferencias.
+Herramienta de línea de comandos que compara archivos CSV, reportes de Excel y resultados de queries, e indica si **CUADRA** o **NO CUADRA**, con el detalle de las diferencias.
 
 Automatiza una tarea común de QA: confirmar que un archivo nuevo coincide con el original, que un archivo no cambió después de un pase a producción, o que un reporte coincide con la base de datos.
 
-> **Estado:** compara CSV contra CSV y CSV contra query. Las queries se prueban con H2, una base de práctica en memoria.
+> **Estado:** compara dos fuentes cualesquiera entre CSV, Excel `.xlsx` y query. Las queries se prueban con H2, una base de práctica en memoria.
 > El comportamiento detallado está en [docs/SPEC.md](docs/SPEC.md).
 
 ## Qué detecta
@@ -141,6 +141,28 @@ report:
   path: "reports/"
 ```
 
+### Comparar un Excel
+
+Cualquiera de los dos lados puede ser un `.xlsx`:
+
+```yaml
+left:
+  type: excel            # csv | query | excel; por defecto csv
+  path: "data/reporte.xlsx"
+  sheet: "Cuotas"        # obligatorio solo si el archivo tiene varias hojas
+  firstRow: 3            # opcional, por defecto 1: fila donde empieza la tabla
+  header: true           # opcional; con false, las columnas se llaman "1" (A), "2" (B)...
+  totalLabel: "TOTAL"    # opcional: la fila que empieza con este texto no se compara
+```
+
+- Si el reporte tiene un título, indica en `firstRow` la fila de la cabecera, o la primera fila de datos si no hay cabecera.
+- Se comparan los valores guardados, no los que se ven redondeados en pantalla.
+- Las filas y columnas ocultas o filtradas también se comparan.
+- Si hay datos después de la fila de totales, la comparación se detiene con un error.
+- No lee `.xls` ni archivos con contraseña. El archivo nunca se modifica.
+
+`thousandsSeparator` y `dateFormat` también se pueden usar aquí y en una query.
+
 ### Fechas
 
 Con `type: date`, `05/03/2026` y `2026-03-05` son iguales, y la hora se ignora. `dateFormat` indica cómo escribe las fechas cada lado:
@@ -155,7 +177,7 @@ Cualquiera de los dos lados puede ser una query:
 
 ```yaml
 right:
-  type: query                            # csv | query; por defecto csv
+  type: query
   url: "jdbc:h2:mem:practica"
   user: "qa"                             # opcional
   passwordEnv: "COMPARADOR_DB_PASSWORD"  # opcional: nombre de la variable de entorno

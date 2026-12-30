@@ -9,6 +9,7 @@ import com.comparador.csv.CsvSource;
 import com.comparador.data.FormattedSource;
 import com.comparador.data.TableSource;
 import com.comparador.data.ValueFormat;
+import com.comparador.excel.ExcelSource;
 import com.comparador.query.QuerySource;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -31,6 +32,8 @@ public class ConfigReader {
     private static final Set<String> SIDES = Set.of("left", "right");
     private static final Set<String> CSV_OPTIONS =
             Set.of("type", "path", "delimiter", "encoding", "header", "thousandsSeparator", "dateFormat");
+    private static final Set<String> EXCEL_OPTIONS = Set.of("type", "path", "sheet", "firstRow", "header",
+            "totalLabel", "thousandsSeparator", "dateFormat");
     private static final Set<String> QUERY_OPTIONS =
             Set.of("type", "url", "user", "passwordEnv", "queryFile", "thousandsSeparator", "dateFormat");
 
@@ -104,7 +107,8 @@ public class ConfigReader {
         TableSource table = switch (source.text("type").orElse("csv")) {
             case "csv" -> readCsvSource(source.allowOnly(CSV_OPTIONS));
             case "query" -> readQuerySource(source);
-            default -> throw source.error("type", "debe ser csv o query.");
+            case "excel" -> readExcelSource(source.allowOnly(EXCEL_OPTIONS));
+            default -> throw source.error("type", "debe ser csv, query o excel.");
         };
         ValueFormat format = readFormat(source);
         return format.equals(ValueFormat.DEFAULT) ? table : new FormattedSource(table, format);
@@ -121,6 +125,24 @@ public class ConfigReader {
                     + ". Ejemplos: dd/MM/yyyy, d/M/yyyy, yyyyMMdd. El mes va en mayúsculas.");
         }
         return new ValueFormat(separator.isPresent(), dateFormat);
+    }
+
+    private ExcelSource readExcelSource(ConfigSection source) {
+        ExcelSource defaults = ExcelSource.withDefaults(readPath(source, "path"));
+        return new ExcelSource(
+                defaults.path(),
+                source.text("sheet"),
+                source.text("firstRow").map(text -> readFirstRow(source, text)).orElse(defaults.firstRow()),
+                source.text("header").map(text -> readHeader(source, text)).orElse(defaults.header()),
+                source.text("totalLabel"));
+    }
+
+    private int readFirstRow(ConfigSection source, String text) {
+        // Seven digits at most: Excel has 1 048 576 rows.
+        if (!text.matches("[1-9]\\d{0,6}")) {
+            throw source.error("firstRow", "debe ser un número de fila de Excel, desde 1.");
+        }
+        return Integer.parseInt(text);
     }
 
     private QuerySource readQuerySource(ConfigSection source) {

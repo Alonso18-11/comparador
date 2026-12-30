@@ -3,14 +3,24 @@ package com.comparador.excel;
 import com.comparador.data.DataTable;
 import com.comparador.data.TableSource;
 import java.nio.file.Path;
+import java.util.Optional;
 
 /**
  * Where an Excel table is.
  *
+ * @param sheet name of the sheet; it can be empty only if the file has a single one
  * @param firstRow row where the table starts, as Excel numbers it; anything above is ignored
  * @param header true if that row has the column names
+ * @param totalLabel text at the start of the totals row, which is not a record
  */
-public record ExcelSource(Path path, int firstRow, boolean header) implements TableSource {
+public record ExcelSource(
+        Path path, Optional<String> sheet, int firstRow, boolean header, Optional<String> totalLabel)
+        implements TableSource {
+
+    /** Reads the only sheet of the file, without a totals row. */
+    public ExcelSource(Path path, int firstRow, boolean header) {
+        this(path, Optional.empty(), firstRow, header, Optional.empty());
+    }
 
     /** Uses the defaults: the table starts in row 1, with header. */
     public static ExcelSource withDefaults(Path path) {
@@ -24,6 +34,6 @@ public record ExcelSource(Path path, int firstRow, boolean header) implements Ta
 
     @Override
     public String label() {
-        return path.toString();
+        return path + sheet.map(name -> " (hoja " + name + ")").orElse("");
     }
 }

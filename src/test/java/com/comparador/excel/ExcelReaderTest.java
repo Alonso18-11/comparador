@@ -17,6 +17,8 @@ import com.comparador.data.DataRow;
 import com.comparador.data.DataTable;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -128,6 +130,98 @@ class ExcelReaderTest {
 
         assertTrue(assertThrows(ComparatorException.class, () -> read(2, true)).getMessage()
                 .contains("La fila 2 del archivo"));
+    }
+
+    @Test
+    @DisplayName("SPEC 42: with several sheets, the name is required and the error lists them")
+    void requiresSheetNameIfThereAreSeveral() throws IOException {
+        row(1, "DNI");
+        row(2, "04172893");
+        workbook.createSheet("Resumen").createRow(0).createCell(0).setCellValue("DNI");
+
+        String message = errorFor(save());
+        assertTrue(message.contains("tiene varias hojas") && message.endsWith("Hojas: Cuotas, Resumen"), message);
+
+        assertEquals(1, read("Cuotas", null).rows().size());
+        assertEquals(1, read("CUOTAS", null).rows().size());
+        assertEquals(0, read("Resumen", null).rows().size());
+    }
+
+    @Test
+    @DisplayName("SPEC 42: a sheet that does not exist is an error, even if there is only one")
+    void failsWhenSheetDoesNotExist() throws IOException {
+        row(1, "DNI");
+
+        String message = assertThrows(ComparatorException.class, () -> read("Pagos", null)).getMessage();
+
+        assertTrue(message.contains("no tiene una hoja llamada 'Pagos'") && message.endsWith("Hojas: Cuotas"),
+                message);
+    }
+
+    @Test
+    void ignoresSheetsWithOnlyAChart() throws IOException {
+        row(1, "DNI");
+        row(2, "04172893");
+        workbook.createSheet("Grafico");
+        Path file = save();
+        // POI cannot create a chart sheet, so the second sheet is marked as one inside the file.
+        try (FileSystem zip = FileSystems.newFileSystem(file)) {
+            Path types = zip.getPath("[Content_Types].xml");
+            String content = Files.readString(types);
+            String marked = content.replaceAll(
+                    "worksheet\\+xml(\" PartName=\"/xl/worksheets/sheet2.xml\")", "chartsheet+xml$1");
+            assertTrue(!marked.equals(content), content);
+            Files.writeString(types, marked);
+        }
+
+        assertEquals(1, ExcelSource.withDefaults(file).read().rows().size());
+    }
+
+    @Test
+    @DisplayName("SPEC 43: the totals row is not a record, and a report without it is read the same way")
+    void leavesOutTotalsRow() throws IOException {
+        row(1, "DNI", "MONTO");
+        row(2, "04172893", 493.25);
+        row(3, "31860427", 974.27);
+        List<DataRow> records = read(null, "TOTAL").rows();
+        assertEquals(2, records.size());
+
+        row(5, null, "Total general:", 1467.52);
+
+        assertEquals(records, read(null, "TOTAL").rows());
+    }
+
+    @Test
+    @DisplayName("SPEC 43: without totalLabel, the totals row is one more record")
+    void keepsTotalsRowWhenNotConfigured() throws IOException {
+        row(1, "DNI", "MONTO");
+        row(2, "04172893", 493.25);
+        row(3, "TOTAL", 493.25);
+
+        assertEquals(2, read(null, null).rows().size());
+    }
+
+    @Test
+    void totalLabelIsOnlySearchedAtTheStartOfARecord() throws IOException {
+        row(1, "TOTAL PAGADO", "NOTA");
+        row(2, 493.25, "TOTAL");
+        row(3, 974.27, "SUBTOTAL");
+
+        assertEquals(2, read(null, "TOTAL").rows().size());
+    }
+
+    @Test
+    @DisplayName("SPEC 44: data after the totals row is an error with its row")
+    void failsWhenThereIsDataAfterTotals() throws IOException {
+        row(1, "DNI", "MONTO");
+        row(2, "04172893", 493.25);
+        row(3, "TOTAL", 493.25);
+        row(6, "31860427", 974.27);
+
+        String message = assertThrows(ComparatorException.class, () -> read(null, "TOTAL")).getMessage();
+
+        assertTrue(message.startsWith("La fila 6 del archivo") && message.contains("fila de totales (fila 3)"),
+                message);
     }
 
     @Test
@@ -313,6 +407,10 @@ class ExcelReaderTest {
 
     private DataTable read(int firstRow, boolean header) throws IOException {
         return new ExcelSource(save(), firstRow, header).read();
+    }
+
+    private DataTable read(String sheet, String totalLabel) throws IOException {
+        return new ExcelSource(save(), Optional.ofNullable(sheet), 1, true, Optional.ofNullable(totalLabel)).read();
     }
 
     private String errorFor(Path file) {

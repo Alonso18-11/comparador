@@ -12,6 +12,7 @@ import com.comparador.compare.TotalColumns;
 import com.comparador.csv.CsvSource;
 import com.comparador.data.FormattedSource;
 import com.comparador.data.ValueFormat;
+import com.comparador.excel.ExcelSource;
 import com.comparador.query.QuerySource;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -198,6 +199,34 @@ class ConfigReaderTest {
     }
 
     @Test
+    void readsExcelSource() throws IOException {
+        ComparisonConfig config = reader.read(write(MINIMAL
+                .replace("path: left.csv", "type: excel\n  path: left.xlsx")
+                .replace("path: right.csv", """
+                        type: excel
+                          path: right.xlsx
+                          sheet: Cuotas 2026
+                          firstRow: 3
+                          header: false
+                          totalLabel: TOTAL
+                          thousandsSeparator: ","\
+                        """)));
+
+        assertEquals(ExcelSource.withDefaults(Path.of("left.xlsx")), config.left());
+        assertEquals(new FormattedSource(new ExcelSource(Path.of("right.xlsx"), Optional.of("Cuotas 2026"), 3, false,
+                Optional.of("TOTAL")), new ValueFormat(true)), config.right());
+        assertEquals("right.xlsx (hoja Cuotas 2026)", config.right().label());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"firstRow: 0", "firstRow: -1", "firstRow: 1.5", "firstRow: A3", "header: tal vez",
+        "delimiter: x"})
+    void explainsInvalidExcelSource(String option) throws IOException {
+        assertTrue(errorFor(write(MINIMAL.replace("path: left.csv", "type: excel\n  path: left.xlsx\n  " + option)))
+                .contains("'left." + option.substring(0, option.indexOf(':')) + "' "));
+    }
+
+    @Test
     void readsDateColumnAndFormat() throws IOException {
         ComparisonConfig config = reader.read(write(
                 MINIMAL.replace("path: left.csv", "path: left.csv\n  dateFormat: MM/dd/yyyy")
@@ -259,8 +288,8 @@ class ConfigReaderTest {
 
     @Test
     void explainsInvalidQuerySource() throws IOException {
-        assertTrue(errorFor(write(QUERY.replace("type: query", "type: excel")))
-                .contains("'right.type' debe ser csv o query"));
+        assertTrue(errorFor(write(QUERY.replace("type: query", "type: pdf")))
+                .contains("'right.type' debe ser csv, query o excel"));
         assertTrue(errorFor(write(QUERY.replace("  queryFile: cuotas.sql\n", "")))
                 .contains("'right.queryFile' es obligatorio"));
         assertTrue(errorFor(write(QUERY.replace("user: qa", "delimiter: x")))

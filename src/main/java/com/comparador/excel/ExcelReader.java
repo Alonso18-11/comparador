@@ -9,18 +9,22 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import javax.xml.parsers.ParserConfigurationException;
 import org.apache.poi.openxml4j.exceptions.OpenXML4JException;
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.openxml4j.opc.PackageAccess;
+import org.apache.poi.openxml4j.opc.PackagePartName;
 import org.apache.poi.poifs.filesystem.FileMagic;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.util.XMLHelper;
 import org.apache.poi.xssf.eventusermodel.ReadOnlySharedStringsTable;
 import org.apache.poi.xssf.eventusermodel.XSSFReader;
+import org.apache.poi.xssf.usermodel.XSSFRelation;
 import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.InputSource;
@@ -86,10 +90,36 @@ public class ExcelReader {
         CellValues values = new CellValues(
                 new ReadOnlySharedStringsTable(file, false), reader.getStylesTable(), startsIn1904(reader));
         SheetHandler handler = new SheetHandler(values, source.firstRow(), source.path());
-        try (InputStream sheet = reader.getSheetsData().next()) {
+        try (InputStream sheet = file.getPart(findSheet(reader, source)).getInputStream()) {
             parse(sheet, handler);
         }
         return handler.rows();
+    }
+
+    /** Never chooses a sheet silently: comparing the wrong one could look like a valid result. */
+    private PackagePartName findSheet(XSSFReader reader, ExcelSource source)
+            throws IOException, OpenXML4JException {
+        Map<String, PackagePartName> sheets = new LinkedHashMap<>();
+        XSSFReader.SheetIterator iterator = (XSSFReader.SheetIterator) reader.getSheetsData();
+        while (iterator.hasNext()) {
+            iterator.next().close();
+            // Sheets that only contain a chart have no cells.
+            if (iterator.getSheetPart().getContentType().equals(XSSFRelation.WORKSHEET.getContentType())) {
+                sheets.put(iterator.getSheetName(), iterator.getSheetPart().getPartName());
+            }
+        }
+
+        // Excel does not distinguish upper and lower case in sheet names.
+        List<String> matches = sheets.keySet().stream()
+                .filter(name -> source.sheet().isEmpty() || name.strip().equalsIgnoreCase(source.sheet().get()))
+                .toList();
+        if (matches.size() == 1) {
+            return sheets.get(matches.get(0));
+        }
+        throw new ComparatorException(source.sheet()
+                .map(name -> "El archivo " + source.path() + " no tiene una hoja llamada '" + name + "'.")
+                .orElse("El archivo " + source.path() + " tiene varias hojas. Indica cuál en 'sheet'.")
+                + " Hojas: " + String.join(", ", sheets.keySet()));
     }
 
     private boolean startsIn1904(XSSFReader reader)
@@ -129,9 +159,10 @@ public class ExcelReader {
                 .map(position -> source.header() ? first.cell(position) : String.valueOf(position + 1))
                 .toList();
 
+        List<SheetRow> records = withoutTotals(source.header() ? rows.subList(1, rows.size()) : rows, source);
         List<DataRow> data = new ArrayList<>();
         int expected = source.header() ? source.firstRow() + 1 : source.firstRow();
-        for (SheetRow row : source.header() ? rows.subList(1, rows.size()) : rows) {
+        for (SheetRow row : records) {
             // Same as in a CSV file: an empty row between records is reported as an empty key.
             for (; expected < row.number(); expected++) {
                 data.add(new DataRow(expected, Collections.nCopies(columns.size(), "")));
@@ -141,6 +172,31 @@ public class ExcelReader {
             expected++;
         }
         return new DataTable("el archivo " + source.path(), columns, data);
+    }
+
+    private List<SheetRow> withoutTotals(List<SheetRow> rows, ExcelSource source) {
+        if (source.totalLabel().isEmpty()) {
+            return rows;
+        }
+        String label = source.totalLabel().get();
+        for (int i = 0; i < rows.size(); i++) {
+            if (!startsWith(rows.get(i), label)) {
+                continue;
+            }
+            if (i < rows.size() - 1) {
+                throw new ComparatorException("La fila " + rows.get(i + 1).number() + " del archivo "
+                        + source.path() + " tiene datos después de la fila de totales (fila "
+                        + rows.get(i).number() + "). Podrían quedar registros sin comparar."
+                        + " Revisa 'totalLabel'.");
+            }
+            return rows.subList(0, i);
+        }
+        return rows;
+    }
+
+    private boolean startsWith(SheetRow row, String label) {
+        String first = row.cells().stream().filter(cell -> !cell.isEmpty()).findFirst().orElse("");
+        return first.regionMatches(true, 0, label, 0, label.length());
     }
 
     private int widest(List<SheetRow> rows) {
