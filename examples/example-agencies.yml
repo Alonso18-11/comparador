@@ -1,0 +1,33 @@
+# Datos inventados. Ejecutar desde la carpeta del proyecto:
+#   java -jar target/comparador.jar examples/example-agencies.yml
+name: "Cuotas por agencia"
+left:
+  type: excel
+  path: "examples/report-agencies.xlsx"
+  firstRow: 3               # las filas 1 y 2 son el título
+  skipRows: ["TOTAL", "SUBTOTAL", "AGENCIA", "Generado el"]
+right:
+  path: "examples/installments.csv"
+key:                        # un cliente tiene varias cuotas: el DNI solo no alcanza
+  left: ["DNI", "CUOTA"]
+  right: ["DOCUMENTO", "NRO_CUOTA"]
+compare:
+  - left: "CAPITAL"
+    right: "CAPITAL"
+    type: amount
+  - left: "INTERES"
+    right: "INTERES"
+    type: amount
+  - left: "SEGURO"
+    right: "SEGURO"
+    type: amount
+totals:                     # cada columna se suma por separado
+  - left: "CAPITAL"
+    right: "CAPITAL"
+  - left: "INTERES"
+    right: "INTERES"
+  - left: "SEGURO"
+    right: "SEGURO"
+report:
+  path: "reports/"
+  excel: true               # resultado en Excel, con todos los registros

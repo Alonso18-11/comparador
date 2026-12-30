@@ -2,12 +2,15 @@ package com.comparador;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.comparador.compare.ComparisonResult;
 import com.comparador.compare.RecordKey;
+import com.comparador.config.ComparisonConfig;
 import com.comparador.config.ConfigReader;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 
 /** Keeps the examples documented in the README working. */
@@ -49,5 +52,21 @@ class ExampleTest {
                 result.differences().stream().map(difference -> difference.key()).toList());
         assertEquals(List.of(), result.invalidAmountsLeft());
         assertEquals(List.of(), result.invalidDatesLeft());
+    }
+
+    @Test
+    void agenciesExampleSkipsSubtotalsAndAddsUpEachColumn() {
+        ComparisonConfig config = new ConfigReader().read(Path.of("examples", "example-agencies.yml"));
+        ComparisonResult result = new FileComparison().run(config);
+
+        assertTrue(config.excelReport());
+        assertFalse(result.matches());
+        assertEquals(OptionalInt.of(12), result.left().table().skippedRows());
+        assertEquals(List.of(new RecordKey(List.of("05544781", "8"))), result.onlyInLeft());
+        assertEquals(List.of(new RecordKey(List.of("02468135", "1"))), result.onlyInRight());
+        assertEquals(List.of(new RecordKey(List.of("70011223", "9"))),
+                result.differences().stream().map(difference -> difference.key()).toList());
+        assertEquals(List.of(false, false, true),
+                result.totals().sums().stream().map(sums -> sums.match()).toList());
     }
 }

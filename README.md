@@ -145,6 +145,42 @@ Diferencia,09120045,,FECHA VENC. / VENCIMIENTO,2026-05-02,2026-02-05
 
 En la última línea, el día y el mes están invertidos: el reporte dice 2 de mayo y la base, 5 de febrero.
 
+## Ejemplo: reporte con subtotales y resultado en Excel
+
+[report-agencies.xlsx](examples/report-agencies.xlsx) es un reporte inventado con el total arriba, subtotales por agencia, líneas en blanco y una nota al final. Se compara contra un CSV sin editarlo antes:
+
+```
+java -jar target/comparador.jar examples/example-agencies.yml
+```
+
+```
+Izquierda:   examples\report-agencies.xlsx
+Derecha:     examples\installments.csv
+
+                              Izquierda            Derecha
+Registros                            12                 12
+Filas ignoradas                      12                  0
+Suma de CAPITAL                 6830.07            6736.66
+Suma de INTERES                  967.84             964.87
+Suma de SEGURO                    68.25              68.25
+Solo en este lado                     1                  1
+...
+Diferencias                           1
+
+Resultado: NO CUADRA
+```
+
+Como un cliente tiene varias cuotas, la clave usa dos columnas: DNI y cuota.
+
+Este ejemplo también genera un `.xlsx`. Su hoja "Registros" lista todos, con los problemas primero y las celdas distintas resaltadas. Estas son algunas de sus columnas:
+
+| Estado | DNI / DOCUMENTO | CUOTA / NRO_CUOTA | INTERES (izquierda) | INTERES (derecha) |
+|---|---|---|---|---|
+| Diferencia | 70011223 | 9 | 41.73 | 47.13 |
+| Solo en izquierda | 05544781 | 8 | 33.27 | |
+| Solo en derecha | 02468135 | 1 | | 24.9 |
+| Igual | 04172893 | 1 | 52.35 | 52.35 |
+
 ## Configuración
 
 ```yaml
@@ -171,6 +207,7 @@ totals:                   # opcional: columna de monto que se suma en cada lado
   right: "MONTO"
 report:
   path: "reports/"
+  excel: true             # opcional, por defecto false: agrega el resultado en Excel
 ```
 
 ### Sumar varias columnas
@@ -248,10 +285,13 @@ También lee archivos exportados de un AS/400: con espacios de relleno, una coma
 
 ## Resultado
 
-La consola muestra un resumen sin identificadores. En la carpeta de reportes se guardan dos archivos:
+La consola muestra un resumen sin identificadores. En la carpeta de reportes se guardan estos archivos:
 
 - `<name>_<AAAAMMDD_HHMMSS>.txt`: el mismo resumen, para adjuntar como evidencia.
 - `<name>_<AAAAMMDD_HHMMSS>.csv`: el detalle de cada problema. Incluye la clave del registro, así que trátalo con el mismo cuidado que los datos originales.
+- `<name>_<AAAAMMDD_HHMMSS>.xlsx`, solo con `excel: true`: el resumen y **todos** los registros, también los que coinciden, con su estado y los valores de los dos lados. Solo incluye las columnas de `key` y `compare`. Tiene más datos que el `.csv`, así que revisa con quién lo compartes.
+
+Nunca se sobrescribe un reporte anterior.
 
 | Código de salida | Significado |
 |---|---|
