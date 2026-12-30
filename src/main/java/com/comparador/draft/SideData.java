@@ -84,10 +84,8 @@ class SideData {
         return column < row.values().size() ? row.values().get(column) : "";
     }
 
-    /** A column without a name, or with a repeated one, cannot be used in a configuration. */
     boolean isUsable(int column) {
-        String name = layout.columns().get(column);
-        return !name.isEmpty() && layout.columns().indexOf(name) == layout.columns().lastIndexOf(name);
+        return layout.isUsable(column);
     }
 
     /** Without accents, spaces, signs or upper case, so "Fecha Vto." and "FECHA_VTO" are the same name. */

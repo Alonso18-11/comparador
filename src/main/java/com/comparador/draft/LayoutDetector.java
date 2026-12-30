@@ -175,20 +175,20 @@ class LayoutDetector {
         int start = header >= 0 ? header : firstRecord;
 
         Map<String, List<Long>> totals = new LinkedHashMap<>();
-        List<Long> doubtful = new ArrayList<>();
+        List<DataRow> doubtful = new ArrayList<>();
         List<DataRow> records = new ArrayList<>();
         for (DataRow row : rows.subList(header >= 0 ? start + 1 : start, rows.size())) {
             Optional<String> label = totalLabel(row);
             if (label.isPresent()) {
                 totals.computeIfAbsent(label.get(), key -> new ArrayList<>()).add(row.number());
             } else if (isDoubtful(row, usualValues, usualSize)) {
-                doubtful.add(row.number());
+                doubtful.add(row);
             } else {
                 records.add(row);
             }
         }
         return new FileLayout(path, csv, sheet, rows.get(start).number(), header >= 0, totals, doubtful,
-                header >= 0 ? rows.get(start).values() : positions(records), records);
+                header >= 0 ? rows.get(start).values() : positions(records), records, List.of());
     }
 
     private List<String> positions(List<DataRow> records) {

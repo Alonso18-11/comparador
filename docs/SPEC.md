@@ -695,9 +695,9 @@ Ninguno cambia el resultado de una comparación.
 
 ### 13.3 Parejas sugeridas
 
-- Se sugiere una pareja entre dos columnas sin comparar si, en los registros con la misma clave, a cada valor de un lado le corresponde siempre el mismo del otro: `PAGADO` con `PAG`, `PENDIENTE` con `PEN`. Debe haber entre 2 y 20 valores distintos, y cumplirse en al menos el 95 % de los registros.
+- Se sugiere una pareja entre dos columnas sin comparar si, en los registros con la misma clave, a cada valor de un lado le corresponde siempre el mismo del otro: `PAGADO` con `PAG`, `PENDIENTE` con `PEN`. Debe haber entre 2 y 20 valores distintos, y cumplirse en al menos el 95 % de los registros. Si casi ningún valor se repite no se sugiere: dos columnas cualquiera coincidirían por azar.
 - También si el nombre de una es el comienzo del nombre de la otra, con al menos tres letras: `EST` y `ESTADO`.
-- Nunca se agrega sola: es un aviso, y no se compara hasta que la persona acepte. Al aceptarla, sus valores equivalentes se proponen en la lista, a la vista, para que la persona los revise.
+- Nunca se agrega sola: es un aviso, y no se compara hasta que la persona acepte. Al aceptarla, sus valores equivalentes se proponen en la lista, a la vista, para que la persona los revise. Si un mismo valor aparece en los dos lados con otro significado (`A` con `B` y `B` con `A`), no se proponen: unirlos aceptaría cualquier cosa.
 - Una columna sin pareja posible también se informa: "CLIENTE no se va a comparar".
 
 ### 13.4 Diferencias con el diseño

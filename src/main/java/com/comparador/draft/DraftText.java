@@ -1,6 +1,7 @@
 package com.comparador.draft;
 
 import com.comparador.compare.ColumnRule;
+import com.comparador.data.DataRow;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -35,8 +36,9 @@ class DraftText {
             lines.add("# Claves repetidas: " + left + " en la izquierda y " + right + " en la derecha.");
             lines.add("# Revisa si es un error de los datos o si a la clave le falta una columna.");
         }
-        if (proposal.lostZeros() > 0) {
-            lines.add("# Ceros iniciales perdidos: " + proposal.lostZeros() + (proposal.lostZeros() == 1
+        int lostZeros = proposal.lostZeros().size();
+        if (lostZeros > 0) {
+            lines.add("# Ceros iniciales perdidos: " + lostZeros + (lostZeros == 1
                     ? " registro." : " registros.") + " No van a cuadrar hasta que se corrija el archivo.");
         }
         lines.add("key:");
@@ -119,7 +121,7 @@ class DraftText {
         }
         proposal.formats().dateFormat().ifPresent(format -> lines.add("  dateFormat: " + quote(format)));
         if (!layout.doubtfulRows().isEmpty()) {
-            lines.add("  # No parecen registros: " + describe(layout.doubtfulRows()) + ".");
+            lines.add("  # No parecen registros: " + describe(layout.doubtfulRows().stream().map(DataRow::number).toList()) + ".");
             lines.add("  # Si no lo son, agrega a skipRows el texto con el que empiezan.");
         }
     }
@@ -130,7 +132,7 @@ class DraftText {
         return (rows.size() == 1 ? "fila " : "filas ") + shown + (hidden > 0 ? " y " + hidden + " más" : "");
     }
 
-    private String nameOf(FileLayout layout) {
+    static String nameOf(FileLayout layout) {
         return layout.path().getFileName().toString().replaceFirst("\\.[^.]+$", "");
     }
 

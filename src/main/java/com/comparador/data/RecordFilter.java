@@ -68,7 +68,6 @@ public record RecordFilter(Path path, List<String> skipRows, Optional<String> to
 
     /** Compares the first value with data of the row. */
     public static boolean startsWith(DataRow row, String label) {
-        String first = row.values().stream().filter(value -> !value.isEmpty()).findFirst().orElse("");
-        return first.regionMatches(true, 0, label, 0, label.length());
+        return row.firstValue().regionMatches(true, 0, label, 0, label.length());
     }
 }

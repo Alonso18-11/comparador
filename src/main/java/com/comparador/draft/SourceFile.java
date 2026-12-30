@@ -1,6 +1,8 @@
 package com.comparador.draft;
 
 import com.comparador.ComparatorException;
+import com.comparador.data.DataRow;
+import com.comparador.data.DataTable;
 import com.comparador.excel.ExcelReader;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -93,10 +95,45 @@ public final class SourceFile {
         return new Selection(records, first.firstRow());
     }
 
+    /** The chosen sheets as a single layout, with the columns in the order of the first one. */
+    FileLayout join(List<String> names) {
+        select(names);
+        if (names.size() < 2) {
+            return layouts.get(sheets.isEmpty() ? "" : names.get(0));
+        }
+        FileLayout first = layouts.get(names.get(0));
+        Map<String, List<Long>> totals = new LinkedHashMap<>();
+        List<DataRow> doubtful = new ArrayList<>();
+        List<DataRow> records = new ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            int sheet = i;
+            FileLayout layout = layouts.get(names.get(i));
+            layout.totalRows().forEach((label, rows) -> rows.forEach(row -> totals
+                    .computeIfAbsent(label, key -> new ArrayList<>()).add(DataTable.rowNumber(sheet, row))));
+            layout.doubtfulRows().forEach(row -> doubtful.add(
+                    new DataRow(DataTable.rowNumber(sheet, row.number()), row.values())));
+            List<Integer> positions = first.columns().stream().map(layout.columns()::indexOf).toList();
+            boolean sameOrder = layout.columns().equals(first.columns());
+            layout.records().forEach(row -> records.add(new DataRow(DataTable.rowNumber(sheet, row.number()),
+                    sameOrder ? row.values() : positions.stream()
+                            .map(column -> column < row.values().size() ? row.values().get(column) : "").toList())));
+        }
+        return new FileLayout(path, Optional.empty(), Optional.empty(), first.firstRow(), first.header(), totals,
+                doubtful, first.columns(), records, List.copyOf(names));
+    }
+
+    /** Names needed to read the chosen sheets, or empty if the file does not have several. */
+    List<String> sourceSheets(List<String> names) {
+        return sheets.isEmpty() ? List.of() : List.copyOf(names);
+    }
+
     /** The comparison reads all the sheets with the same options, so the table must be in the same place. */
     private void requireSameTable(String firstName, FileLayout first, String name, FileLayout layout) {
         String sheets = "Las hojas '" + firstName + "' y '" + name + "' no se pueden usar juntas: ";
-        if (layout.firstRow() != first.firstRow() || layout.header() != first.header()) {
+        if (layout.header() != first.header()) {
+            throw new ComparatorException(sheets + "una tiene los nombres de las columnas y la otra no.");
+        }
+        if (layout.firstRow() != first.firstRow()) {
             throw new ComparatorException(sheets + "la tabla empieza en la fila " + first.firstRow()
                     + " de una y en la fila " + layout.firstRow() + " de la otra.");
         }

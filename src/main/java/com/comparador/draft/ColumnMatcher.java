@@ -27,7 +27,9 @@ class ColumnMatcher {
     private final Set<Integer> usedLeft = new HashSet<>();
     private final Set<Integer> usedRight = new HashSet<>();
     private final List<Match> matches = new ArrayList<>();
-    private int lostZeros;
+    private List<Proposal.LostZero> lostZeros = List.of();
+    /** Some of the records found in both sides. */
+    private List<SuggestionFinder.Common> common = List.of();
 
     ColumnMatcher(FileLayout left, FileLayout right) {
         DateOrderResolver.Sides sides = new DateOrderResolver().resolve(new SideData(left), new SideData(right));
@@ -47,11 +49,14 @@ class ColumnMatcher {
         if (key.isPresent()) {
             matchByValues(keyColumns);
         }
+        List<Proposal.Suggestion> suggestions = new SuggestionFinder(left, right, common, this::typeOf)
+                .find(free(left, usedLeft), free(right, usedRight));
         matches.sort(Comparator.comparingInt(match -> match.columns().left()));
         return new Proposal(
                 side(left, key.map(KeyFinder.Key::repeatedLeft).orElse(0), numberingLeft, usedLeft),
                 side(right, key.map(KeyFinder.Key::repeatedRight).orElse(0), numberingRight, usedRight),
-                keyColumns, keyColumns.stream().map(this::typeOfKey).toList(), lostZeros, matches);
+                keyColumns, keyColumns.stream().map(this::typeOfKey).toList(), lostZeros, matches,
+                suggestions);
     }
 
     private void use(Pair pair) {
@@ -103,15 +108,22 @@ class ColumnMatcher {
     private void matchByValues(List<Pair> key) {
         Map<List<String>, Integer> leftRows = left.uniqueRecords(key.stream().map(Pair::left).toList());
         Map<List<String>, Integer> rightRows = right.uniqueRecords(key.stream().map(Pair::right).toList());
-        List<List<String>> common = leftRows.keySet().stream().filter(rightRows::containsKey).toList();
+        List<List<String>> shared = leftRows.keySet().stream().filter(rightRows::containsKey).toList();
         // The dates of the key can be written in another way, but any other column must have the same text.
         List<Pair> texts = key.stream().filter(pair -> typeOfKey(pair) == ColumnRule.Type.TEXT).toList();
-        lostZeros = (int) common.stream().filter(values -> texts.stream().anyMatch(pair ->
-                !left.value(leftRows.get(values), pair.left())
-                        .equals(right.value(rightRows.get(values), pair.right())))).count();
-        int step = Math.max(1, (int) Math.ceil(common.size() / (double) MAX_RECORDS));
-        List<List<String>> chosen = IntStream.range(0, common.size())
-                .filter(i -> i % step == 0).mapToObj(common::get).toList();
+        lostZeros = shared.stream().filter(values -> texts.stream().anyMatch(pair ->
+                        !left.value(leftRows.get(values), pair.left())
+                                .equals(right.value(rightRows.get(values), pair.right()))))
+                .sorted(Comparator.comparing(leftRows::get))
+                .map(values -> new Proposal.LostZero(
+                        key.stream().map(pair -> left.value(leftRows.get(values), pair.left())).toList(),
+                        key.stream().map(pair -> right.value(rightRows.get(values), pair.right())).toList()))
+                .toList();
+        int step = Math.max(1, (int) Math.ceil(shared.size() / (double) MAX_RECORDS));
+        List<List<String>> chosen = IntStream.range(0, shared.size())
+                .filter(i -> i % step == 0).mapToObj(shared::get).toList();
+        common = chosen.stream()
+                .map(values -> new SuggestionFinder.Common(leftRows.get(values), rightRows.get(values))).toList();
 
         Map<Integer, List<String>> leftValues = values(left, usedLeft, chosen, leftRows);
         Map<Integer, List<String>> rightValues = values(right, usedRight, chosen, rightRows);

@@ -58,9 +58,14 @@ public record DataTable(
 
     /** How a person finds the row: its number, or "Enero!24" if the table was made of several sheets. */
     public String rowLabel(long number) {
+        return rowLabel(sheets.stream().map(SheetRecords::name).toList(), number);
+    }
+
+    /** @param sheets names of the joined sheets, or empty if the table comes from a single place */
+    public static String rowLabel(List<String> sheets, long number) {
         return sheets.isEmpty()
                 ? String.valueOf(number)
-                : sheets.get((int) (number / ROWS_PER_SHEET)).name() + "!" + number % ROWS_PER_SHEET;
+                : sheets.get((int) (number / ROWS_PER_SHEET)) + "!" + number % ROWS_PER_SHEET;
     }
 
     /** Position of a column inside each row. Fails if the name is missing or ambiguous. */

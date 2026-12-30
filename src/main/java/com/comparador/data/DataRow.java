@@ -16,4 +16,9 @@ public record DataRow(long number, List<String> values) {
     public boolean isEmpty() {
         return values.stream().allMatch(String::isEmpty);
     }
+
+    /** First value with data, or an empty text if there is none. */
+    public String firstValue() {
+        return values.stream().filter(value -> !value.isEmpty()).findFirst().orElse("");
+    }
 }
