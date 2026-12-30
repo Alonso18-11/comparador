@@ -21,7 +21,8 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 | 5 | Generar la configuración, CSV irregulares, valores equivalentes y varias hojas | **Terminada** (sección 11) |
 | 6 | Ceros iniciales perdidos, fechas en la clave y mejoras de `init` | **Terminada** (sección 12) |
 | 7 | Interfaz de escritorio en JavaFX, solo con archivos | **Terminada** (sección 13) |
-| 8 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
+| 8 | Avisar cuando una columna de montos tiene valores que no lo son | **Propuesta, por aprobar** (sección 14) |
+| 9 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
 
@@ -758,3 +759,85 @@ Además, todas las pruebas anteriores siguen pasando.
 - Instalador `.exe`, queries desde la interfaz, tema oscuro y otros idiomas.
 - Historial de comparaciones y archivos recientes.
 - Porcentaje de avance: el motor no lo puede informar, y no se inventa.
+
+## 14. Etapa 8 — Montos con valores que no lo son
+
+### 14.1 Problema
+
+Un reporte puede traer `N/A`, `-` o un texto en una columna de montos. La propuesta usa Monto si al menos el 95 % de los valores lo son (sección 11). Con menos, usa Texto **sin decirlo**: basta un valor malo si hay menos de 20 registros. Entonces:
+
+- No hay tolerancia: `858.4` y `858.40` salen como diferencia.
+- La columna no se suma, y el resumen no muestra que falta esa suma.
+- Si los dos lados traen el mismo texto, por ejemplo `N/A`, coinciden y puede dar `CUADRA`. Como Monto sería "Monto inválido".
+
+Con el 95 % o más se usa Monto, y esos valores darán "Monto inválido". Hoy solo se sabe al comparar.
+
+### 14.2 Cuándo se avisa
+
+En las parejas de columnas que se comparan, nunca en la clave:
+
+| Situación | Tipo propuesto | Aviso |
+|---|---|---|
+| Al menos la mitad de los valores de cada lado son montos, pero en algún lado son menos del 95 % | Texto, como hoy | Pregunta |
+| Al menos el 95 % en los dos lados, con algún valor que no lo es | Monto, como hoy | Solo informa |
+| En algún lado, menos de la mitad son montos | Texto, como hoy | Ninguno: no parece una columna de montos |
+
+- En los dos primeros casos, algún lado debe tener decimales. Una columna solo de enteros puede ser un código.
+- Una celda vacía no cuenta como valor malo. Un número con ceros iniciales no es un monto: es un código.
+- El tipo propuesto no cambia. Texto es lo más estricto, y solo una persona sabe si la columna es de montos.
+
+### 14.3 En la ventana
+
+Es un aviso más de "Por revisar" y no bloquea la comparación:
+
+- **Pregunta:** "MONTO parece una columna de montos, pero tiene 1 valor que no lo es: 'abc' en la fila 4 de la izquierda. Se compara como Texto, sin tolerancia ni suma." Botones: `Usar Monto` y `Dejar Texto`. Al responder queda lo decidido, con `Cambiar`.
+- **Solo informa:** "MONTO tiene 1 valor que no es un monto: 'abc' en la fila 4 de la izquierda. No va a cuadrar." Botón: `Entendido`.
+- Si hay varios, dice cuántos son y muestra los 5 primeros. Si las columnas se llaman distinto, muestra los dos nombres: `MONTO con IMPORTE`.
+- `Usar Monto` cambia el tipo en la tabla, con la tolerancia por defecto, y la columna se suma. Es lo mismo que elegir Monto a mano, y hacerlo a mano también responde el aviso.
+- Sin respuesta se compara como Texto, y el resultado lo dice: "MONTO se comparó como Texto, sin tolerancia ni suma, sin confirmar". Si se guarda la configuración, queda como comentario.
+- Con una configuración abierta no se avisa: ya se revisó.
+
+### 14.4 En `init`
+
+El borrador agrega un comentario junto a la columna, con el lado y los números de fila. Nunca escribe los valores, como hoy. Las opciones del borrador no cambian.
+
+```yaml
+  # Parece de montos, pero 1 valor no lo es. Izquierda: fila 4. Si es un monto, usa type: amount.
+  - left: "MONTO"
+    right: "MONTO"
+    type: text
+```
+
+### 14.5 Reglas
+
+- Ninguna regla de comparación cambia: una configuración existente da el mismo resultado.
+- La herramienta no corrige ni ignora esos valores. Como Monto, salen en "Valores inválidos" y el resultado es `NO CUADRA`.
+
+### 14.6 Casos que deben probarse (JUnit)
+
+| # | Caso | Esperado |
+|---|---|---|
+| 137 | 8 montos con decimales, uno es `abc` | Texto, con la pregunta: cantidad, valor, fila y lado |
+| 138 | Responder `Usar Monto` | Tolerancia y suma; `abc` sale como "Monto inválido" |
+| 139 | Responder `Dejar Texto`, y después `Cambiar` | Sigue en Texto; vuelve a preguntar |
+| 140 | Comparar sin responder y guardar la configuración | El resultado y el `.yml` dicen que se comparó como Texto, sin confirmar |
+| 141 | 30 montos, uno es `abc` | Monto, solo informa |
+| 142 | El mismo `N/A` en los dos lados | Como Texto coincide; como Monto, dos "Monto inválido" y `NO CUADRA` |
+| 143 | Columna de texto, de códigos enteros, o montos con celdas vacías | Ningún aviso |
+| 144 | Exactamente la mitad son montos, y uno menos | Pregunta; no pregunta |
+| 145 | Cambiar el tipo a Monto en la tabla sin usar el aviso | El aviso queda respondido |
+| 146 | `init` con un valor malo | Comentario con lado y fila, sin el valor; mismas opciones que hoy |
+| 147 | Valores malos en varias hojas | La fila se muestra como `Enero!4` |
+
+Además, todas las pruebas anteriores siguen pasando.
+
+### 14.7 Orden de trabajo
+
+1. Detectar los valores en `draft` y el comentario de `init` (casos 137, 141, 143, 144, 146 y 147).
+2. Avisos de la ventana, resultado y configuración guardada (casos 138 a 140, 142 y 145), y README.
+
+### 14.8 Fuera de alcance (etapa 8)
+
+- Leer montos escritos como `S/ 10.50` o `10,50`. Si casi todos vienen así, menos de la mitad son montos y no se avisa. Sería otra opción de formato, como `thousandsSeparator`.
+- Tratar `N/A` o `-` como vacío: cambiaría las reglas de comparación.
+- El mismo aviso para fechas.
