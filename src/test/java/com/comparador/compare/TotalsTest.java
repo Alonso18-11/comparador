@@ -100,7 +100,7 @@ class TotalsTest {
 
         assertEquals(new BigDecimal("10.00"), result.totals().sums().orElseThrow().left());
         assertEquals(2, result.totals().leftCount());
-        assertEquals(List.of(new InvalidAmount(new RecordKey(List.of("2")), 3, "MONTO", "ABC")),
+        assertEquals(List.of(new InvalidValue(new RecordKey(List.of("2")), 3, "MONTO", "ABC")),
                 result.invalidAmountsLeft());
         assertFalse(result.matches());
     }

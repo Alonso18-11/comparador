@@ -10,8 +10,8 @@ Automatiza una tarea común de QA: confirmar que un archivo nuevo coincide con e
 ## Qué detecta
 
 - Registros que están en un solo lado.
-- Valores distintos, de texto o de monto. Los montos usan una tolerancia configurable.
-- Claves duplicadas o vacías, y montos inválidos.
+- Valores distintos, de texto, monto o fecha. Los montos usan una tolerancia configurable.
+- Claves duplicadas o vacías, y montos o fechas inválidos.
 - Diferencias en la cantidad de registros y en la suma de montos.
 
 Los identificadores se comparan siempre como texto: `04172893` y `4172893` son distintos.
@@ -123,6 +123,7 @@ left:
   encoding: "UTF-8"       # opcional, por defecto UTF-8
   header: true            # opcional; con false, las columnas se llaman "1", "2", "3"...
   thousandsSeparator: "," # opcional: acepta montos como 1,234.50 en este lado
+  dateFormat: "dd/MM/yyyy" # opcional, por defecto dd/MM/yyyy
 right:
   path: "data/original.csv"
 key:                      # columnas que identifican el registro
@@ -131,7 +132,7 @@ key:                      # columnas que identifican el registro
 compare:                  # opcional: columnas a comparar
   - left: "MONTO"
     right: "MONTO"
-    type: amount          # amount | text
+    type: amount          # amount | text | date
     tolerance: 0.01       # opcional, solo para amount
 totals:                   # opcional: columna de monto que se suma en cada archivo
   left: "MONTO"
@@ -139,6 +140,14 @@ totals:                   # opcional: columna de monto que se suma en cada archi
 report:
   path: "reports/"
 ```
+
+### Fechas
+
+Con `type: date`, `05/03/2026` y `2026-03-05` son iguales, y la hora se ignora. `dateFormat` indica cómo escribe las fechas cada lado:
+
+- `dd/MM/yyyy` exige dos dígitos. Si el reporte trae `5/3/2026`, usa `d/M/yyyy`.
+- El formato `2026-03-05` se acepta siempre.
+- Una fecha que no existe, como `31/02/2026`, se reporta como "Fecha inválida".
 
 ### Comparar contra una query
 

@@ -89,7 +89,7 @@ class ValueComparisonTest {
                 file("base.csv", "DNI"), file("invalid-amount.csv", "DNI"), List.of(AMOUNT));
 
         assertFalse(result.matches());
-        assertEquals(List.of(new InvalidAmount(key("31860427"), 3, "MONTO", "ABC")),
+        assertEquals(List.of(new InvalidValue(key("31860427"), 3, "MONTO", "ABC")),
                 result.invalidAmountsRight());
         assertEquals(List.of(), result.invalidAmountsLeft());
         assertEquals(List.of(), result.differences());
@@ -137,7 +137,7 @@ class ValueComparisonTest {
                 index("1", "1,200.35", THOUSANDS), index("1", "1,200.35", ValueFormat.DEFAULT), List.of(AMOUNT));
 
         assertEquals(List.of(), result.invalidAmountsLeft());
-        assertEquals(List.of(new InvalidAmount(key("1"), 2, "MONTO", "1,200.35")), result.invalidAmountsRight());
+        assertEquals(List.of(new InvalidValue(key("1"), 2, "MONTO", "1,200.35")), result.invalidAmountsRight());
         assertFalse(result.matches());
     }
 
@@ -149,7 +149,7 @@ class ValueComparisonTest {
         ComparisonResult result = comparator.compare(
                 index("1", value, THOUSANDS), index("1", value, THOUSANDS), List.of(AMOUNT));
 
-        assertEquals(List.of(new InvalidAmount(key("1"), 2, "MONTO", value)), result.invalidAmountsLeft());
+        assertEquals(List.of(new InvalidValue(key("1"), 2, "MONTO", value)), result.invalidAmountsLeft());
         assertFalse(result.matches());
     }
 
@@ -164,7 +164,7 @@ class ValueComparisonTest {
         ComparisonResult result = comparator.compare(
                 index("1", "10.00"), index("2", "ABC"), List.of(AMOUNT));
 
-        assertEquals(List.of(new InvalidAmount(key("2"), 2, "MONTO", "ABC")), result.invalidAmountsRight());
+        assertEquals(List.of(new InvalidValue(key("2"), 2, "MONTO", "ABC")), result.invalidAmountsRight());
     }
 
     @Test

@@ -2,7 +2,7 @@ package com.comparador.report;
 
 import com.comparador.compare.ColumnRule;
 import com.comparador.compare.ComparisonResult;
-import com.comparador.compare.InvalidAmount;
+import com.comparador.compare.InvalidValue;
 import com.comparador.compare.KeyIndex;
 import com.comparador.compare.RecordKey;
 import com.comparador.compare.ValueDifference;
@@ -26,14 +26,10 @@ class DetailReport {
         }
         addKeyErrors(lines, "izquierda", result.left());
         addKeyErrors(lines, "derecha", result.right());
-        for (InvalidAmount invalid : result.invalidAmountsLeft()) {
-            lines.add(List.of("Monto inválido en izquierda", text(invalid.key()),
-                    String.valueOf(invalid.rowNumber()), invalid.column(), invalid.value(), ""));
-        }
-        for (InvalidAmount invalid : result.invalidAmountsRight()) {
-            lines.add(List.of("Monto inválido en derecha", text(invalid.key()),
-                    String.valueOf(invalid.rowNumber()), invalid.column(), "", invalid.value()));
-        }
+        addInvalidLeft(lines, "Monto inválido", result.invalidAmountsLeft());
+        addInvalidRight(lines, "Monto inválido", result.invalidAmountsRight());
+        addInvalidLeft(lines, "Fecha inválida", result.invalidDatesLeft());
+        addInvalidRight(lines, "Fecha inválida", result.invalidDatesRight());
         return lines;
     }
 
@@ -48,6 +44,20 @@ class DetailReport {
                 text(key), rows.stream().map(String::valueOf).collect(Collectors.joining(", ")), "", "", "")));
         for (long row : index.emptyKeyRowNumbers()) {
             lines.add(List.of("Clave vacía en " + side, "", String.valueOf(row), "", "", ""));
+        }
+    }
+
+    private void addInvalidLeft(List<List<String>> lines, String type, List<InvalidValue> values) {
+        for (InvalidValue invalid : values) {
+            lines.add(List.of(type + " en izquierda", text(invalid.key()),
+                    String.valueOf(invalid.rowNumber()), invalid.column(), invalid.value(), ""));
+        }
+    }
+
+    private void addInvalidRight(List<List<String>> lines, String type, List<InvalidValue> values) {
+        for (InvalidValue invalid : values) {
+            lines.add(List.of(type + " en derecha", text(invalid.key()),
+                    String.valueOf(invalid.rowNumber()), invalid.column(), "", invalid.value()));
         }
     }
 

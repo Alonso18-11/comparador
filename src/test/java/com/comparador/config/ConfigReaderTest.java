@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ConfigReaderTest {
 
@@ -194,6 +195,30 @@ class ConfigReaderTest {
                 config.left());
         assertEquals(new FormattedSource(new QuerySource("jdbc:h2:mem:practica;MODE=DB2", "qa", "clave-inventada",
                 Path.of("cuotas.sql")), new ValueFormat(true)), config.right());
+    }
+
+    @Test
+    void readsDateColumnAndFormat() throws IOException {
+        ComparisonConfig config = reader.read(write(
+                MINIMAL.replace("path: left.csv", "path: left.csv\n  dateFormat: MM/dd/yyyy")
+                        + "compare:\n  - {left: FECHA, right: FECHA_PAGO, type: date}\n"));
+
+        assertEquals(List.of(ColumnRule.date("FECHA", "FECHA_PAGO")), config.rules());
+        assertEquals(new FormattedSource(CsvSource.withDefaults(Path.of("left.csv")),
+                new ValueFormat(false, "MM/dd/yyyy")), config.left());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"dd/mm/yyyy", "DD/MM/YYYY", "dd/MM/yy", "dd/MM", "yyyy-dd-MM", "fecha", "dMyyyy"})
+    void rejectsInvalidDateFormat(String format) throws IOException {
+        assertTrue(errorFor(write(MINIMAL.replace("path: left.csv", "path: left.csv\n  dateFormat: " + format)))
+                .contains("'left.dateFormat' no es un formato de fecha válido: " + format));
+    }
+
+    @Test
+    void rejectsToleranceInDates() throws IOException {
+        assertTrue(errorFor(write(MINIMAL + "compare:\n  - {left: F, right: F, type: date, tolerance: 1}\n"))
+                .contains("solo se puede usar con type: amount"));
     }
 
     @Test

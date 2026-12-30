@@ -33,8 +33,13 @@ public class SummaryReport {
                 duplicates(result.left()), duplicates(result.right())));
         text.append(String.format(SIDES_FORMAT, "Claves vacías",
                 result.left().emptyKeyRowNumbers().size(), result.right().emptyKeyRowNumbers().size()));
-        text.append(String.format(SIDES_FORMAT + "%n", "Montos inválidos",
+        text.append(String.format(SIDES_FORMAT, "Montos inválidos",
                 result.invalidAmountsLeft().size(), result.invalidAmountsRight().size()));
+        if (config.rules().stream().anyMatch(rule -> rule.type() == ColumnRule.Type.DATE)) {
+            text.append(String.format(SIDES_FORMAT, "Fechas inválidas",
+                    result.invalidDatesLeft().size(), result.invalidDatesRight().size()));
+        }
+        text.append(System.lineSeparator());
 
         text.append(String.format(COUNT_FORMAT, "Claves comparadas", result.inBoth().size()));
         text.append(String.format(COUNT_FORMAT + "%n", "Diferencias", result.differences().size()));

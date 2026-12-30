@@ -140,6 +140,24 @@ class MainTest {
     }
 
     @Test
+    @DisplayName("SPEC 49 to 51: dates are compared with the format of each side and reported")
+    void comparesDatesFromConfig() throws IOException {
+        write("left.csv", "DNI,FECHA\n04172893,03/05/2026\n31860427,03/06/2026\n00718294,02/31/2026\n");
+        write("right.csv", "DNI,FECHA\n04172893,2026-03-05\n31860427,07/03/2026\n00718294,28/02/2026\n");
+        String config = config().replaceAll("(?s)compare:.*?report:",
+                        "compare:\n  - {left: FECHA, right: FECHA, type: date}\nreport:")
+                .replace("left.csv\"", "left.csv\"\n  dateFormat: \"MM/dd/yyyy\"");
+
+        assertEquals(1, run(write("config.yml", config).toString()), text(err));
+
+        assertEquals(List.of(
+                "tipo,clave,fila,columna,valor_izquierdo,valor_derecho",
+                "Diferencia,31860427,,FECHA,03/06/2026,07/03/2026",
+                "Fecha inválida en izquierda,00718294,4,FECHA,02/31/2026,"), detail());
+        assertTrue(summary().matches("(?s).*Fechas inválidas +1 +0\\R.*"), summary());
+    }
+
+    @Test
     @DisplayName("SPEC 25: an AS/400 file matches the same data in a plain CSV")
     void as400FileMatchesPlainFile() throws IOException {
         String as400 = "DNI      , MONTO     ,\r\n"

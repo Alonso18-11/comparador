@@ -11,10 +11,14 @@ public record ColumnRule(String left, String right, Type type, BigDecimal tolera
 
     public static final BigDecimal DEFAULT_TOLERANCE = new BigDecimal("0.01");
 
-    public enum Type { TEXT, AMOUNT }
+    public enum Type { TEXT, AMOUNT, DATE }
 
     public static ColumnRule text(String left, String right) {
         return new ColumnRule(left, right, Type.TEXT, BigDecimal.ZERO);
+    }
+
+    public static ColumnRule date(String left, String right) {
+        return new ColumnRule(left, right, Type.DATE, BigDecimal.ZERO);
     }
 
     public static ColumnRule amount(String left, String right, BigDecimal tolerance) {

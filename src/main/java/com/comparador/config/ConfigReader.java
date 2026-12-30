@@ -3,6 +3,7 @@ package com.comparador.config;
 import com.comparador.ComparatorException;
 import com.comparador.compare.Amounts;
 import com.comparador.compare.ColumnRule;
+import com.comparador.compare.Dates;
 import com.comparador.compare.TotalColumns;
 import com.comparador.csv.CsvSource;
 import com.comparador.data.FormattedSource;
@@ -29,9 +30,9 @@ public class ConfigReader {
 
     private static final Set<String> SIDES = Set.of("left", "right");
     private static final Set<String> CSV_OPTIONS =
-            Set.of("type", "path", "delimiter", "encoding", "header", "thousandsSeparator");
+            Set.of("type", "path", "delimiter", "encoding", "header", "thousandsSeparator", "dateFormat");
     private static final Set<String> QUERY_OPTIONS =
-            Set.of("type", "url", "user", "passwordEnv", "queryFile", "thousandsSeparator");
+            Set.of("type", "url", "user", "passwordEnv", "queryFile", "thousandsSeparator", "dateFormat");
 
     /** Forms such as ";PASSWORD=secret" and "//user:secret@server". */
     private static final Pattern PASSWORD_IN_URL =
@@ -114,7 +115,12 @@ public class ConfigReader {
         if (separator.isPresent() && !separator.get().equals(",")) {
             throw source.error("thousandsSeparator", "solo admite la coma: \",\".");
         }
-        return new ValueFormat(separator.isPresent());
+        String dateFormat = source.text("dateFormat").orElse(ValueFormat.DEFAULT_DATE_FORMAT);
+        if (!Dates.isValidFormat(dateFormat)) {
+            throw source.error("dateFormat", "no es un formato de fecha válido: " + dateFormat
+                    + ". Ejemplos: dd/MM/yyyy, d/M/yyyy, yyyyMMdd. El mes va en mayúsculas.");
+        }
+        return new ValueFormat(separator.isPresent(), dateFormat);
     }
 
     private QuerySource readQuerySource(ConfigSection source) {
@@ -198,12 +204,19 @@ public class ConfigReader {
                 return ColumnRule.amount(left, right,
                         tolerance.map(text -> readTolerance(rule, text)).orElse(ColumnRule.DEFAULT_TOLERANCE));
             case "text":
-                if (tolerance.isPresent()) {
-                    throw rule.error("tolerance", "solo se puede usar con type: amount.");
-                }
+                rejectTolerance(rule, tolerance);
                 return ColumnRule.text(left, right);
+            case "date":
+                rejectTolerance(rule, tolerance);
+                return ColumnRule.date(left, right);
             default:
-                throw rule.error("type", "debe ser amount o text.");
+                throw rule.error("type", "debe ser amount o text, o date para comparar fechas.");
+        }
+    }
+
+    private void rejectTolerance(ConfigSection rule, Optional<String> tolerance) {
+        if (tolerance.isPresent()) {
+            throw rule.error("tolerance", "solo se puede usar con type: amount.");
         }
     }
 

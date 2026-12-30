@@ -110,6 +110,15 @@ class QueryReaderTest {
     }
 
     @Test
+    @DisplayName("SPEC 49: DATE and TIMESTAMP columns equal a date written as text in the CSV")
+    void matchesDateColumns() throws Exception {
+        String sql = "SELECT '1' AS DNI, DATE '2026-03-05' AS DIA, TIMESTAMP '2026-03-05 14:30:00' AS MOMENTO";
+
+        assertTrue(compare("DNI,DIA,MOMENTO\n1,05/03/2026,05/03/2026\n", sql,
+                ColumnRule.date("DIA", "DIA"), ColumnRule.date("MOMENTO", "MOMENTO")).matches());
+    }
+
+    @Test
     void readsLargeAmountsExactly() throws Exception {
         assertEquals(List.of("12345678901234567.89", "0.01"),
                 query("SELECT CAST(12345678901234567.89 AS DECIMAL(19, 2)) AS A, 0.01 AS B").read()

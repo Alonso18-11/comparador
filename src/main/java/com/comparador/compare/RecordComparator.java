@@ -3,9 +3,11 @@ package com.comparador.compare;
 import com.comparador.data.DataRow;
 import com.comparador.data.ValueFormat;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -31,8 +33,10 @@ public class RecordComparator {
                 missingFrom(left, right),
                 inBoth,
                 findDifferences(left, right, inBoth, rules),
-                findInvalidAmounts(left, amountColumns(rules, ColumnRule::left, totalColumns.map(TotalColumns::left))),
-                findInvalidAmounts(right, amountColumns(rules, ColumnRule::right, totalColumns.map(TotalColumns::right))),
+                findInvalidAmounts(left, rules, ColumnRule::left, totalColumns.map(TotalColumns::left)),
+                findInvalidAmounts(right, rules, ColumnRule::right, totalColumns.map(TotalColumns::right)),
+                findInvalidDates(left, rules, ColumnRule::left),
+                findInvalidDates(right, rules, ColumnRule::right),
                 totalsCalculator.calculate(left.table(), right.table(), totalColumns, rules));
     }
 
@@ -49,10 +53,11 @@ public class RecordComparator {
         for (ColumnRule rule : rules) {
             int leftPosition = left.table().columnIndex(rule.left());
             int rightPosition = right.table().columnIndex(rule.right());
+            BiPredicate<String, String> differ = differenceCheck(rule, left.table().format(), right.table().format());
             for (RecordKey key : keys) {
                 String leftValue = left.uniqueRows().get(key).values().get(leftPosition);
                 String rightValue = right.uniqueRows().get(key).values().get(rightPosition);
-                if (differ(leftValue, left.table().format(), rightValue, right.table().format(), rule)) {
+                if (differ.test(leftValue, rightValue)) {
                     differences.add(new ValueDifference(key, rule, leftValue, rightValue));
                 }
             }
@@ -60,51 +65,74 @@ public class RecordComparator {
         return List.copyOf(differences);
     }
 
-    private boolean differ(
-            String left, ValueFormat leftFormat, String right, ValueFormat rightFormat, ColumnRule rule) {
-        if (left.equals(right)) {
-            return false;
-        }
-        if (rule.type() == ColumnRule.Type.TEXT) {
-            return true;
-        }
-        if (isInvalidAmount(left, leftFormat) || isInvalidAmount(right, rightFormat)) {
-            return false; // reported by findInvalidAmounts, not as a difference
-        }
-        Optional<BigDecimal> leftAmount = Amounts.parse(left, leftFormat);
-        Optional<BigDecimal> rightAmount = Amounts.parse(right, rightFormat);
-        if (leftAmount.isEmpty() || rightAmount.isEmpty()) {
-            return true; // one side is empty and the other has an amount
-        }
-        return !Amounts.areEqual(leftAmount.get(), rightAmount.get(), rule.tolerance());
+    private BiPredicate<String, String> differenceCheck(ColumnRule rule, ValueFormat left, ValueFormat right) {
+        return switch (rule.type()) {
+            case TEXT -> (leftValue, rightValue) -> !leftValue.equals(rightValue);
+            case AMOUNT -> differenceCheck(amountParser(left), amountParser(right),
+                    (one, other) -> Amounts.areEqual(one, other, rule.tolerance()));
+            case DATE -> differenceCheck(dateParser(left), dateParser(right), LocalDate::equals);
+        };
     }
 
-    /** Columns of one file that must hold amounts: the ones compared as amounts and the one added up. */
-    private List<String> amountColumns(
-            List<ColumnRule> rules, Function<ColumnRule, String> columnOf, Optional<String> totalColumn) {
-        Stream<String> compared = rules.stream()
-                .filter(rule -> rule.type() == ColumnRule.Type.AMOUNT)
-                .map(columnOf);
-        return Stream.concat(compared, totalColumn.stream()).distinct().toList();
+    /** Equal texts are parsed too: the same text can be a different date in each side. */
+    private <V> BiPredicate<String, String> differenceCheck(
+            Function<String, Optional<V>> leftParser, Function<String, Optional<V>> rightParser,
+            BiPredicate<V, V> areEqual) {
+        return (left, right) -> {
+            if (left.isEmpty() || right.isEmpty()) {
+                return !left.equals(right) && !isInvalid(left, leftParser) && !isInvalid(right, rightParser);
+            }
+            Optional<V> leftValue = leftParser.apply(left);
+            Optional<V> rightValue = rightParser.apply(right);
+            // Invalid values are reported by findInvalid, not as a difference.
+            return leftValue.isPresent() && rightValue.isPresent()
+                    && !areEqual.test(leftValue.get(), rightValue.get());
+        };
     }
 
-    /** Checks every row, so a bad amount is reported even if its record is in only one file. */
-    private List<InvalidAmount> findInvalidAmounts(KeyIndex index, List<String> columns) {
-        List<InvalidAmount> invalid = new ArrayList<>();
-        for (String column : columns) {
+    private Function<String, Optional<BigDecimal>> amountParser(ValueFormat format) {
+        return text -> Amounts.parse(text, format);
+    }
+
+    private Function<String, Optional<LocalDate>> dateParser(ValueFormat format) {
+        return new Dates(format.dateFormat())::parse;
+    }
+
+    private List<InvalidValue> findInvalidAmounts(
+            KeyIndex index, List<ColumnRule> rules, Function<ColumnRule, String> columnOf, Optional<String> total) {
+        Stream<String> columns = Stream.concat(columnsOf(rules, ColumnRule.Type.AMOUNT, columnOf), total.stream());
+        return findInvalid(index, columns, amountParser(index.table().format()));
+    }
+
+    private List<InvalidValue> findInvalidDates(
+            KeyIndex index, List<ColumnRule> rules, Function<ColumnRule, String> columnOf) {
+        return findInvalid(index, columnsOf(rules, ColumnRule.Type.DATE, columnOf),
+                dateParser(index.table().format()));
+    }
+
+    private Stream<String> columnsOf(
+            List<ColumnRule> rules, ColumnRule.Type type, Function<ColumnRule, String> columnOf) {
+        return rules.stream().filter(rule -> rule.type() == type).map(columnOf);
+    }
+
+    /** Checks every row, so a bad value is reported even if its record is in only one file. */
+    private <V> List<InvalidValue> findInvalid(
+            KeyIndex index, Stream<String> columns, Function<String, Optional<V>> parser) {
+        List<InvalidValue> invalid = new ArrayList<>();
+        for (String column : columns.distinct().toList()) {
             int position = index.table().columnIndex(column);
             for (DataRow row : index.table().rows()) {
                 String value = row.values().get(position);
-                if (isInvalidAmount(value, index.table().format())) {
-                    invalid.add(new InvalidAmount(index.keyOf(row), row.number(), column, value));
+                if (isInvalid(value, parser)) {
+                    invalid.add(new InvalidValue(index.keyOf(row), row.number(), column, value));
                 }
             }
         }
         return List.copyOf(invalid);
     }
 
-    /** An empty value is a missing amount, not an invalid one. */
-    private boolean isInvalidAmount(String value, ValueFormat format) {
-        return !value.isEmpty() && Amounts.parse(value, format).isEmpty();
+    /** An empty value is missing, not invalid. */
+    private <V> boolean isInvalid(String value, Function<String, Optional<V>> parser) {
+        return !value.isEmpty() && parser.apply(value).isEmpty();
     }
 }
