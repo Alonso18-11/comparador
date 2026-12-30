@@ -29,11 +29,7 @@ public class CsvReader {
     private static final String END_OF_FILE_MARK = "\032";
 
     public DataTable read(CsvSource source) {
-        requireFile(source.path());
-
         List<DataRow> rows = readRows(source);
-        removeTrailingEmptyRows(rows);
-        removeEndOfFileMark(rows);
         if (rows.isEmpty()) {
             throw new ComparatorException("El archivo está vacío: " + source.path());
         }
@@ -75,6 +71,16 @@ public class CsvReader {
         return skipped.size();
     }
 
+    /** Every row as it is in the file, with titles, notes and totals, up to the last one with data. */
+    public List<DataRow> readRows(CsvSource source) {
+        requireFile(source.path());
+
+        List<DataRow> rows = parse(source);
+        removeTrailingEmptyRows(rows);
+        removeEndOfFileMark(rows);
+        return rows;
+    }
+
     private void requireFile(Path path) {
         if (Files.notExists(path)) {
             throw new ComparatorException("No se encontró el archivo: " + path);
@@ -84,7 +90,7 @@ public class CsvReader {
         }
     }
 
-    private List<DataRow> readRows(CsvSource source) {
+    private List<DataRow> parse(CsvSource source) {
         // Empty lines are kept so that row numbers match what the user sees in the file.
         CSVFormat format = CSVFormat.DEFAULT.builder()
                 .setDelimiter(source.delimiter())

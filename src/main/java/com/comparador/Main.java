@@ -3,6 +3,7 @@ package com.comparador;
 import com.comparador.compare.ComparisonResult;
 import com.comparador.config.ComparisonConfig;
 import com.comparador.config.ConfigReader;
+import com.comparador.draft.DraftGenerator;
 import com.comparador.report.ReportWriter;
 import com.comparador.report.SummaryReport;
 import java.io.PrintStream;
@@ -26,18 +27,24 @@ public final class Main {
     }
 
     static int run(String[] args, PrintStream out, PrintStream err, Clock clock) {
-        if (args.length != 1) {
+        boolean draft = args.length > 0 && args[0].equals("init");
+        if (args.length != (draft ? 4 : 1)) {
             err.println("Uso: java -jar comparador.jar <configuración.yml>");
+            err.println("     java -jar comparador.jar init <izquierda> <derecha> <salida.yml>");
             return ERROR;
         }
         try {
+            if (draft) {
+                writeDraft(args[1], args[2], configPath(args[3]), out);
+                return MATCH;
+            }
             return compare(configPath(args[0]), out, LocalDateTime.now(clock)) ? MATCH : NO_MATCH;
         } catch (ComparatorException e) {
             err.println("ERROR: " + e.getMessage());
             return ERROR;
         } catch (RuntimeException | OutOfMemoryError e) {
             // Java would exit with 1 here, which for this tool means NO CUADRA.
-            err.println("ERROR inesperado. La comparación no terminó.");
+            err.println("ERROR inesperado. " + (draft ? "No se creó el borrador." : "La comparación no terminó."));
             e.printStackTrace(err);
             return ERROR;
         }
@@ -56,6 +63,12 @@ public final class Main {
                     + " problemas.");
         }
         return result.matches();
+    }
+
+    private static void writeDraft(String left, String right, Path output, PrintStream out) {
+        new DraftGenerator().generate(left, right, output);
+        out.println("Borrador: " + output);
+        out.println("Revísalo antes de comparar. Falta completar la clave en 'key'.");
     }
 
     private static Path configPath(String text) {

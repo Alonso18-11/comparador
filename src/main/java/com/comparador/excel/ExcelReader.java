@@ -40,17 +40,20 @@ import org.xml.sax.helpers.DefaultHandler;
 public class ExcelReader {
 
     public DataTable read(ExcelSource source) {
+        return toTable(readRows(source), source);
+    }
+
+    /** Rows of the sheet that have data, from the first one of the source, with notes and totals. */
+    public List<DataRow> readRows(ExcelSource source) {
         requireXlsx(source.path());
-        List<DataRow> rows;
         try (OPCPackage file = OPCPackage.open(source.path().toFile(), PackageAccess.READ)) {
-            rows = readRows(file, source);
+            return readSheet(file, source);
         } catch (ComparatorException e) {
             throw e;
         } catch (IOException | OpenXML4JException | SAXException | ParserConfigurationException
                 | RuntimeException e) {
             throw unreadable(source.path(), e);
         }
-        return toTable(rows, source);
     }
 
     private void requireXlsx(Path path) {
@@ -88,7 +91,7 @@ public class ExcelReader {
                 + " Excel .xlsx o estar bloqueado por otro programa. Prueba abrirlo en Excel y guardarlo de nuevo.", e);
     }
 
-    private List<DataRow> readRows(OPCPackage file, ExcelSource source)
+    private List<DataRow> readSheet(OPCPackage file, ExcelSource source)
             throws IOException, OpenXML4JException, SAXException, ParserConfigurationException {
         XSSFReader reader = new XSSFReader(file);
         CellValues values = new CellValues(
@@ -122,7 +125,8 @@ public class ExcelReader {
         }
         throw new ComparatorException(source.sheet()
                 .map(name -> "El archivo " + source.path() + " no tiene una hoja llamada '" + name + "'.")
-                .orElse("El archivo " + source.path() + " tiene varias hojas. Indica cuál en 'sheet'.")
+                .orElse("El archivo " + source.path() + " tiene varias hojas. Indica cuál en 'sheet'"
+                        + " o, con init, después del nombre: reporte.xlsx#Hoja.")
                 + " Hojas: " + String.join(", ", sheets.keySet()));
     }
 
