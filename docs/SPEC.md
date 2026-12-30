@@ -21,7 +21,7 @@ Hoy lo hago en Excel con BUSCARV y sumas. Tarda entre 15 y 40 minutos por archiv
 | 5 | Generar la configuración, CSV irregulares, valores equivalentes y varias hojas | **Terminada** (sección 11) |
 | 6 | Ceros iniciales perdidos, fechas en la clave y mejoras de `init` | **Terminada** (sección 12) |
 | 7 | Interfaz de escritorio en JavaFX, solo con archivos | **Terminada** (sección 13) |
-| 8 | Avisar cuando una columna de montos tiene valores que no lo son | **Hacer ahora** (sección 14) |
+| 8 | Avisar cuando una columna de montos tiene valores que no lo son | **Terminada** (sección 14) |
 | 9 | Uso en el banco contra el ambiente de pruebas | Fuera de este repositorio |
 
 ## 3. Etapa 1 — Comportamiento
