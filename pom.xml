@@ -14,6 +14,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <commons-csv.version>1.14.1</commons-csv.version>
     <snakeyaml.version>2.4</snakeyaml.version>
+    <poi.version>6.0.1</poi.version>
     <h2.version>2.4.240</h2.version>
     <junit.version>5.11.4</junit.version>
   </properties>
@@ -28,6 +29,12 @@
       <groupId>org.yaml</groupId>
       <artifactId>snakeyaml</artifactId>
       <version>${snakeyaml.version}</version>
+    </dependency>
+    <dependency>
+      <!-- Reads Excel .xlsx files -->
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi-ooxml</artifactId>
+      <version>${poi.version}</version>
     </dependency>
     <dependency>
       <!-- Practice database. Only its driver is needed when running: the code uses plain JDBC. -->
