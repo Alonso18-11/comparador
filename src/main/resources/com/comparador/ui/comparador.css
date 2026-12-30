@@ -1,0 +1,91 @@
+/*
+ * Look of a Windows program: square corners and flat colors. The default theme of JavaFX (Modena) has
+ * rounded corners and gradients, and this is the only file that removes them.
+ */
+
+.root {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-background-color: #f0f0f0;
+    -fx-text-background-color: #111111;
+    -fx-accent: #0067b8;
+    -fx-focus-color: #0067b8;
+    -fx-faint-focus-color: transparent;
+}
+
+/* Tabs */
+
+.tab-pane {
+    -fx-tab-min-height: 34px;
+    -fx-tab-max-height: 34px;
+}
+
+.tab-pane > .tab-header-area {
+    -fx-padding: 4px 12px 0 12px;
+}
+
+.tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: #a0a0a0, #ffffff;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: #a0a0a0, #e4e4e4;
+    -fx-background-insets: 4px -1px 0 0, 5px 0 1px 1px;
+    -fx-background-radius: 0;
+    -fx-padding: 0 20px 0 21px;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: #a0a0a0, #f0f0f0;
+    -fx-background-insets: 0 -1px 0 0, 1px 0 0 1px;
+}
+
+/* Each tab draws its left border, and the last one also the right one. */
+.tab-pane > .tab-header-area > .headers-region > .last-tab {
+    -fx-background-insets: 4px 0 0 0, 5px 1px 1px 1px;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .last-tab:selected {
+    -fx-background-insets: 0, 1px 1px 0 1px;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab .tab-label {
+    -fx-text-fill: #111111;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-font-weight: bold;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:disabled {
+    -fx-opacity: 1;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:disabled .tab-label {
+    -fx-opacity: 1;
+    -fx-text-fill: #6d6d6d;
+}
+
+.tab-pane:focused > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: #111111;
+    -fx-border-style: segments(1, 2);
+    -fx-border-radius: 0;
+    -fx-border-insets: 2px -8px 2px -8px;
+}
+
+/* Bar with the actions */
+
+.bottom-bar {
+    -fx-alignment: center-left;
+    -fx-min-height: 49px;
+    -fx-padding: 0 12px 0 12px;
+    -fx-spacing: 14px;
+    -fx-background-color: #a0a0a0, #f0f0f0;
+    -fx-background-insets: 0, 1px 0 0 0;
+}
+
+.actions {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}
