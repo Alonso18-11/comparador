@@ -204,7 +204,7 @@ left:
 - Se comparan los valores guardados, no los que se ven redondeados en pantalla.
 - Las filas y columnas ocultas o filtradas también se comparan.
 - `totalLabel` exige que la fila de totales sea la última: si hay datos después, la comparación se detiene con un error.
-- `skipRows` ignora las filas que empiezan con alguno de esos textos, estén donde estén, y el resumen dice cuántas fueron. Una nota que no esté en la lista se trata como un registro, así que no se pierde sin que lo notes.
+- `skipRows` ignora las filas que empiezan con alguno de esos textos, estén donde estén, junto con las filas vacías que tengan al lado. El resumen dice cuántas fueron. Una nota que no esté en la lista se trata como un registro, así que no se pierde sin que lo notes.
 - No lee `.xls` ni archivos con contraseña. El archivo nunca se modifica.
 
 `thousandsSeparator` y `dateFormat` también se pueden usar aquí y en una query.

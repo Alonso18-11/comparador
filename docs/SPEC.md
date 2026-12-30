@@ -367,8 +367,9 @@ Las configuraciones anteriores siguen funcionando sin cambios.
 ### 10.2 Filas que no son registros (`skipRows`)
 
 - Se ignora toda fila cuya primera celda con datos empieza con alguno de los textos, sin distinguir mayúsculas. Puede estar en cualquier lugar de la tabla y repetirse.
-- Solo se ignora lo que está en la lista. Cualquier otra fila se trata como registro, así que una nota inesperada aparece en el resultado y no se pierde en silencio.
-- El resumen muestra cuántas filas se ignoraron en cada lado. Si es un número inesperado, algún texto de la lista coincide con registros reales.
+- También se ignoran las filas vacías seguidas que están justo antes o después de una fila ignorada, porque los reportes suelen separar así los subtotales. Una fila vacía entre dos registros se sigue reportando como clave vacía.
+- No se ignora nada más. Cualquier otra fila se trata como registro, así que una nota inesperada aparece en el resultado y no se pierde en silencio.
+- El resumen muestra cuántas filas se ignoraron en cada lado, incluidas las vacías. Si es un número inesperado, algún texto de la lista coincide con registros reales.
 - La cabecera nunca se ignora. Lo que está antes de `firstRow` se sigue ignorando sin contarse.
 - `totalLabel` no cambia: exige que no haya datos después. Si se usan los dos, `skipRows` se aplica primero.
 
@@ -425,10 +426,11 @@ Columnas de la hoja Registros: estado, clave, fila en la izquierda, fila en la d
 | 72 | Texto que empieza con `=` | Se escribe como texto, no como fórmula |
 | 73 | Resultado en Excel que ya existe | Error, código de salida 2, y el anterior no cambia |
 | 74 | 100 000 filas con resultado en Excel | Termina bien con la memoria por defecto |
+| 75 | Filas vacías junto a una fila ignorada, y entre dos registros | Las primeras se ignoran y se cuentan; la otra se reporta |
 
 ### 10.6 Orden de trabajo
 
-1. `skipRows` (casos 59 a 62).
+1. `skipRows` (casos 59 a 62 y 75).
 2. Totales de varias columnas (casos 63 a 66).
 3. Resultado en Excel: contenido y estados (casos 68, 70, 71 y 72).
 4. Resaltado, configuración y tamaño (casos 67, 69, 73 y 74).

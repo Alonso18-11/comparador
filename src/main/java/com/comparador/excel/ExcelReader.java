@@ -10,12 +10,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.xml.parsers.ParserConfigurationException;
 import org.apache.poi.openxml4j.exceptions.OpenXML4JException;
@@ -164,10 +164,7 @@ public class ExcelReader {
                 .toList();
 
         List<SheetRow> content = source.header() ? rows.subList(1, rows.size()) : rows;
-        Set<Integer> skipped = content.stream()
-                .filter(row -> source.skipRows().stream().anyMatch(text -> startsWith(row, text)))
-                .map(SheetRow::number)
-                .collect(Collectors.toSet());
+        Set<Integer> skipped = findSkipped(content, source);
         List<SheetRow> records = withoutTotals(
                 content.stream().filter(row -> !skipped.contains(row.number())).toList(), source);
 
@@ -186,6 +183,26 @@ public class ExcelReader {
         }
         return new DataTable("el archivo " + source.path(), columns, data, ValueFormat.DEFAULT,
                 source.skipRows().isEmpty() ? OptionalInt.empty() : OptionalInt.of(skipped.size()));
+    }
+
+    /**
+     * Rows that are not records, with the empty ones next to them: reports leave blank lines around
+     * subtotals. An empty row between two records is not included, because a record could be missing there.
+     */
+    private Set<Integer> findSkipped(List<SheetRow> rows, ExcelSource source) {
+        Set<Integer> skipped = new HashSet<>();
+        int previous = source.firstRow();
+        for (SheetRow row : rows) {
+            boolean skip = source.skipRows().stream().anyMatch(text -> startsWith(row, text));
+            if (skip || skipped.contains(previous)) {
+                IntStream.range(previous + 1, row.number()).forEach(skipped::add);
+            }
+            if (skip) {
+                skipped.add(row.number());
+            }
+            previous = row.number();
+        }
+        return skipped;
     }
 
     private List<SheetRow> withoutTotals(List<SheetRow> rows, ExcelSource source) {

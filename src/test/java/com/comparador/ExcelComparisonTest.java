@@ -113,7 +113,7 @@ class ExcelComparisonTest {
 
         assertEquals(List.of(DETAIL_HEADER, "Diferencia,31860427,,FECHA,2026-03-09,06/03/2026"), detail());
         assertTrue(summary().matches("(?s).*Registros +3 +3\\R.*"), summary());
-        assertTrue(summary().matches("(?s).*Filas ignoradas +4 +0\\R.*"), summary());
+        assertTrue(summary().matches("(?s).*Filas ignoradas +5 +0\\R.*"), summary());
         assertTrue(summary().matches("(?s).*Suma de montos +2294\\.62 +2294\\.62\\R.*"), summary());
     }
 
@@ -125,21 +125,40 @@ class ExcelComparisonTest {
         assertEquals(1, compare("skipRows: [SUBTOTAL, Generado]", csv(CSV)), text(err));
 
         assertTrue(detail().contains("Solo en izquierda,Total general,2,,,"), detail().toString());
-        assertTrue(summary().matches("(?s).*Filas ignoradas +3 +0\\R.*"), summary());
+        assertTrue(summary().matches("(?s).*Filas ignoradas +4 +0\\R.*"), summary());
     }
 
     @Test
-    void emptyRowsAreStillReportedNextToSkippedRows() throws IOException {
+    @DisplayName("SPEC 75: empty rows next to a skipped row are skipped too")
+    void skipsEmptyRowsNextToSkippedRows() throws IOException {
         excel("left.xlsx", HEADER,
                 new Object[] {"04172893", 1200.35, "05/03/2026"},
+                new Object[] {},
                 new Object[] {"SUBTOTAL", 1200.35},
+                new Object[] {},
                 new Object[] {},
                 new Object[] {"31860427", 974.27, "06/03/2026"},
                 new Object[] {"00718294", 120, "07/03/2026"});
 
+        assertEquals(0, compare("skipRows: [SUBTOTAL]", csv(CSV)), text(err));
+
+        assertTrue(summary().matches("(?s).*Filas ignoradas +4 +0\\R.*"), summary());
+    }
+
+    @Test
+    @DisplayName("SPEC 75: an empty row between two records is still reported")
+    void reportsEmptyRowBetweenRecords() throws IOException {
+        excel("left.xlsx", HEADER,
+                new Object[] {"04172893", 1200.35, "05/03/2026"},
+                new Object[] {"SUBTOTAL", 1200.35},
+                new Object[] {"31860427", 974.27, "06/03/2026"},
+                new Object[] {},
+                new Object[] {"00718294", 120, "07/03/2026"});
+
         assertEquals(1, compare("skipRows: [SUBTOTAL]", csv(CSV)), text(err));
 
-        assertEquals(List.of(DETAIL_HEADER, "Clave vacía en izquierda,,4,,,"), detail());
+        assertEquals(List.of(DETAIL_HEADER, "Clave vacía en izquierda,,5,,,"), detail());
+        assertTrue(summary().matches("(?s).*Filas ignoradas +1 +0\\R.*"), summary());
     }
 
     @Test
