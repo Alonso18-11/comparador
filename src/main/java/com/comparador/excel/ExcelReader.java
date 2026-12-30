@@ -3,6 +3,7 @@ package com.comparador.excel;
 import com.comparador.ComparatorException;
 import com.comparador.data.DataRow;
 import com.comparador.data.DataTable;
+import com.comparador.data.RecordFilter;
 import com.comparador.data.ValueFormat;
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,7 +11,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +41,7 @@ public class ExcelReader {
 
     public DataTable read(ExcelSource source) {
         requireXlsx(source.path());
-        List<SheetRow> rows;
+        List<DataRow> rows;
         try (OPCPackage file = OPCPackage.open(source.path().toFile(), PackageAccess.READ)) {
             rows = readRows(file, source);
         } catch (ComparatorException e) {
@@ -88,7 +88,7 @@ public class ExcelReader {
                 + " Excel .xlsx o estar bloqueado por otro programa. Prueba abrirlo en Excel y guardarlo de nuevo.", e);
     }
 
-    private List<SheetRow> readRows(OPCPackage file, ExcelSource source)
+    private List<DataRow> readRows(OPCPackage file, ExcelSource source)
             throws IOException, OpenXML4JException, SAXException, ParserConfigurationException {
         XSSFReader reader = new XSSFReader(file);
         CellValues values = new CellValues(
@@ -150,27 +150,28 @@ public class ExcelReader {
         parser.parse(new InputSource(xml));
     }
 
-    private DataTable toTable(List<SheetRow> rows, ExcelSource source) {
+    private DataTable toTable(List<DataRow> rows, ExcelSource source) {
         if (rows.isEmpty() || rows.get(0).number() != source.firstRow()) {
             throw new ComparatorException("La fila " + source.firstRow() + " del archivo " + source.path()
                     + ", donde debe empezar la tabla, está vacía.");
         }
-        SheetRow first = rows.get(0);
+        DataRow first = rows.get(0);
         List<Integer> positions = source.header()
-                ? IntStream.range(0, first.cells().size()).filter(i -> !first.cell(i).isEmpty()).boxed().toList()
+                ? IntStream.range(0, first.values().size()).filter(i -> !cell(first, i).isEmpty()).boxed().toList()
                 : IntStream.range(0, widest(rows)).boxed().toList();
         List<String> columns = positions.stream()
-                .map(position -> source.header() ? first.cell(position) : String.valueOf(position + 1))
+                .map(position -> source.header() ? cell(first, position) : String.valueOf(position + 1))
                 .toList();
 
-        List<SheetRow> content = source.header() ? rows.subList(1, rows.size()) : rows;
-        Set<Integer> skipped = findSkipped(content, source);
-        List<SheetRow> records = withoutTotals(
-                content.stream().filter(row -> !skipped.contains(row.number())).toList(), source);
+        List<DataRow> content = source.header() ? rows.subList(1, rows.size()) : rows;
+        RecordFilter filter = new RecordFilter(source.path(), source.skipRows(), source.totalLabel());
+        Set<Long> skipped = filter.findSkipped(source.firstRow(), content);
+        List<DataRow> records = filter.withoutTotals(
+                content.stream().filter(row -> !skipped.contains(row.number())).toList());
 
         List<DataRow> data = new ArrayList<>();
-        int expected = source.header() ? source.firstRow() + 1 : source.firstRow();
-        for (SheetRow row : records) {
+        long expected = source.header() ? source.firstRow() + 1 : source.firstRow();
+        for (DataRow row : records) {
             // Same as in a CSV file: an empty row between records is reported as an empty key.
             for (; expected < row.number(); expected++) {
                 if (!skipped.contains(expected)) {
@@ -178,63 +179,23 @@ public class ExcelReader {
                 }
             }
             requireNamedColumns(row, positions, source.path());
-            data.add(new DataRow(row.number(), positions.stream().map(row::cell).toList()));
+            data.add(new DataRow(row.number(), positions.stream().map(position -> cell(row, position)).toList()));
             expected++;
         }
         return new DataTable("el archivo " + source.path(), columns, data, ValueFormat.DEFAULT,
                 source.skipRows().isEmpty() ? OptionalInt.empty() : OptionalInt.of(skipped.size()));
     }
 
-    /**
-     * Rows that are not records, with the empty ones next to them: reports leave blank lines around
-     * subtotals. An empty row between two records is not included, because a record could be missing there.
-     */
-    private Set<Integer> findSkipped(List<SheetRow> rows, ExcelSource source) {
-        Set<Integer> skipped = new HashSet<>();
-        int previous = source.firstRow();
-        for (SheetRow row : rows) {
-            boolean skip = source.skipRows().stream().anyMatch(text -> startsWith(row, text));
-            if (skip || skipped.contains(previous)) {
-                IntStream.range(previous + 1, row.number()).forEach(skipped::add);
-            }
-            if (skip) {
-                skipped.add(row.number());
-            }
-            previous = row.number();
-        }
-        return skipped;
+    /** Empty cells at the end of a row may be missing. */
+    private static String cell(DataRow row, int position) {
+        return position < row.values().size() ? row.values().get(position) : "";
     }
 
-    private List<SheetRow> withoutTotals(List<SheetRow> rows, ExcelSource source) {
-        if (source.totalLabel().isEmpty()) {
-            return rows;
-        }
-        String label = source.totalLabel().get();
-        for (int i = 0; i < rows.size(); i++) {
-            if (!startsWith(rows.get(i), label)) {
-                continue;
-            }
-            if (i < rows.size() - 1) {
-                throw new ComparatorException("La fila " + rows.get(i + 1).number() + " del archivo "
-                        + source.path() + " tiene datos después de la fila de totales (fila "
-                        + rows.get(i).number() + "). Podrían quedar registros sin comparar."
-                        + " Revisa 'totalLabel'.");
-            }
-            return rows.subList(0, i);
-        }
-        return rows;
-    }
-
-    private boolean startsWith(SheetRow row, String label) {
-        String first = row.cells().stream().filter(cell -> !cell.isEmpty()).findFirst().orElse("");
-        return first.regionMatches(true, 0, label, 0, label.length());
-    }
-
-    private int widest(List<SheetRow> rows) {
+    private int widest(List<DataRow> rows) {
         int widest = 0;
-        for (SheetRow row : rows) {
-            for (int position = widest; position < row.cells().size(); position++) {
-                if (!row.cell(position).isEmpty()) {
+        for (DataRow row : rows) {
+            for (int position = widest; position < row.values().size(); position++) {
+                if (!cell(row, position).isEmpty()) {
                     widest = position + 1;
                 }
             }
@@ -242,9 +203,9 @@ public class ExcelReader {
         return widest;
     }
 
-    private void requireNamedColumns(SheetRow row, List<Integer> positions, Path path) {
-        for (int position = 0; position < row.cells().size(); position++) {
-            if (!row.cell(position).isEmpty() && !positions.contains(position)) {
+    private void requireNamedColumns(DataRow row, List<Integer> positions, Path path) {
+        for (int position = 0; position < row.values().size(); position++) {
+            if (!cell(row, position).isEmpty() && !positions.contains(position)) {
                 throw new ComparatorException("La fila " + row.number() + " del archivo " + path
                         + " tiene un dato en la columna " + CellReference
                                 .convertNumToColString(position)

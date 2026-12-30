@@ -222,6 +222,18 @@ totals:
     right: "INTERES"
 ```
 
+### CSV con títulos, subtotales o notas
+
+```yaml
+left:
+  path: "data/reporte.csv"
+  firstRow: 3            # opcional, por defecto 1: fila donde empieza la tabla
+  totalLabel: "TOTAL"    # opcional: la última fila, que empieza con este texto, no se compara
+  skipRows: ["SUBTOTAL", "Generado el"]   # opcional: otras filas que no son registros
+```
+
+Funcionan igual que en un Excel, como se explica abajo. Esas filas pueden tener cualquier cantidad de valores; los registros deben tener siempre la misma que la cabecera.
+
 ### Comparar un Excel
 
 Cualquiera de los dos lados puede ser un `.xlsx`:

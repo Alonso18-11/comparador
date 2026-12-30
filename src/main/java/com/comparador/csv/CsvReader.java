@@ -3,6 +3,8 @@ package com.comparador.csv;
 import com.comparador.ComparatorException;
 import com.comparador.data.DataRow;
 import com.comparador.data.DataTable;
+import com.comparador.data.RecordFilter;
+import com.comparador.data.ValueFormat;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
@@ -12,6 +14,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.OptionalInt;
+import java.util.Set;
 import java.util.stream.IntStream;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -34,16 +38,41 @@ public class CsvReader {
             throw new ComparatorException("El archivo está vacío: " + source.path());
         }
 
+        rows.removeIf(row -> row.number() < source.firstRow());
+        if (rows.isEmpty() || rows.get(0).isEmpty()) {
+            throw new ComparatorException("La fila " + source.firstRow() + " del archivo " + source.path()
+                    + ", donde debe empezar la tabla, está vacía.");
+        }
+
+        DataRow first = rows.get(0);
+        if (source.header()) {
+            rows.remove(0);
+        }
+        int skippedRows = removeRowsThatAreNotRecords(rows, source);
         List<String> columns = source.header()
-                ? rows.remove(0).values()
-                : positions(rows.get(0).values().size());
+                ? first.values()
+                : positions((rows.isEmpty() ? first : rows.get(0)).values().size());
         boolean unnamedLastColumn = source.header() && columns.size() > 1
                 && columns.get(columns.size() - 1).isEmpty();
         if (unnamedLastColumn) {
             columns = columns.subList(0, columns.size() - 1);
         }
         return new DataTable("el archivo " + source.path(), columns,
-                alignToColumns(rows, columns.size(), unnamedLastColumn, source.path()));
+                alignToColumns(rows, columns.size(), unnamedLastColumn, source.path()), ValueFormat.DEFAULT,
+                source.skipRows().isEmpty() ? OptionalInt.empty() : OptionalInt.of(skippedRows));
+    }
+
+    /** Done before checking the number of values: titles, notes and totals can have any. */
+    private int removeRowsThatAreNotRecords(List<DataRow> rows, CsvSource source) {
+        RecordFilter filter = new RecordFilter(source.path(), source.skipRows(), source.totalLabel());
+        List<DataRow> withData = rows.stream().filter(row -> !row.isEmpty()).toList();
+        Set<Long> skipped = filter.findSkipped(source.firstRow(), withData);
+        List<DataRow> records = filter.withoutTotals(
+                withData.stream().filter(row -> !skipped.contains(row.number())).toList());
+
+        long lastRecord = records.isEmpty() ? 0 : records.get(records.size() - 1).number();
+        rows.removeIf(row -> row.number() > lastRecord || skipped.contains(row.number()));
+        return skipped.size();
     }
 
     private void requireFile(Path path) {

@@ -31,7 +31,8 @@ public class ConfigReader {
 
     private static final Set<String> SIDES = Set.of("left", "right");
     private static final Set<String> CSV_OPTIONS =
-            Set.of("type", "path", "delimiter", "encoding", "header", "thousandsSeparator", "dateFormat");
+            Set.of("type", "path", "delimiter", "encoding", "header", "firstRow", "totalLabel", "skipRows",
+                    "thousandsSeparator", "dateFormat");
     private static final Set<String> EXCEL_OPTIONS = Set.of("type", "path", "sheet", "firstRow", "header",
             "totalLabel", "skipRows", "thousandsSeparator", "dateFormat");
     private static final Set<String> QUERY_OPTIONS =
@@ -150,9 +151,9 @@ public class ConfigReader {
     }
 
     private int readFirstRow(ConfigSection source, String text) {
-        // Seven digits at most: Excel has 1 048 576 rows.
+        // Seven digits at most: enough for Excel, which has 1 048 576 rows, and for any reasonable CSV.
         if (!text.matches("[1-9]\\d{0,6}")) {
-            throw source.error("firstRow", "debe ser un número de fila de Excel, desde 1.");
+            throw source.error("firstRow", "debe ser un número de fila, desde 1.");
         }
         return Integer.parseInt(text);
     }
@@ -193,7 +194,10 @@ public class ConfigReader {
                 defaults.path(),
                 source.rawText("delimiter").map(text -> readDelimiter(source, text)).orElse(defaults.delimiter()),
                 source.text("encoding").map(text -> readEncoding(source, text)).orElse(defaults.encoding()),
-                readBoolean(source, "header").orElse(defaults.header()));
+                readBoolean(source, "header").orElse(defaults.header()),
+                source.text("firstRow").map(text -> readFirstRow(source, text)).orElse(defaults.firstRow()),
+                source.text("totalLabel"),
+                source.textList("skipRows"));
     }
 
     private Path readPath(ConfigSection section, String option) {

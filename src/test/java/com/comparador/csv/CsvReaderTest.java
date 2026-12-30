@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -208,5 +209,16 @@ class CsvReaderTest {
 
     private String errorFor(CsvSource source) {
         return assertThrows(ComparatorException.class, () -> reader.read(source)).getMessage();
+    }
+
+    @Test
+    void countsColumnsFromFirstRecordWhenThereIsNoHeader(@TempDir Path folder) throws IOException {
+        Path file = Files.writeString(folder.resolve("notes.csv"), "SUBTOTAL\n1,10\n2,20\n");
+
+        DataTable table = reader.read(new CsvSource(
+                file, ',', StandardCharsets.UTF_8, false, 1, Optional.empty(), List.of("SUBTOTAL")));
+
+        assertEquals(List.of("1", "2"), table.columns());
+        assertEquals(List.of(2L, 3L), table.rows().stream().map(row -> row.number()).toList());
     }
 }

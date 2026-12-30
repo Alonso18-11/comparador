@@ -1,6 +1,7 @@
 package com.comparador.excel;
 
 import com.comparador.ComparatorException;
+import com.comparador.data.DataRow;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +18,7 @@ class SheetHandler extends DefaultHandler {
     private final CellValues values;
     private final int firstRow;
     private final Path file;
-    private final List<SheetRow> rows = new ArrayList<>();
+    private final List<DataRow> rows = new ArrayList<>();
 
     private int rowNumber;
     private int column;
@@ -38,7 +39,7 @@ class SheetHandler extends DefaultHandler {
     }
 
     /** Rows with some data, from firstRow on. */
-    List<SheetRow> rows() {
+    List<DataRow> rows() {
         return rows;
     }
 
@@ -85,7 +86,7 @@ class SheetHandler extends DefaultHandler {
             case "rPh" -> insidePhonetic = false;
             case "c" -> addCell();
             case "row" -> {
-                SheetRow row = new SheetRow(rowNumber, cells);
+                DataRow row = new DataRow(rowNumber, cells);
                 if (rowNumber >= firstRow && !row.isEmpty()) {
                     rows.add(row);
                 }

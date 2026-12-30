@@ -211,6 +211,17 @@ class ConfigReaderTest {
     }
 
     @Test
+    @DisplayName("SPEC 79: the rows of a query are chosen in its SQL, not in the configuration")
+    void rejectsRowOptionsInQuery() throws IOException {
+        for (String option : List.of("firstRow: 3", "skipRows: [\"SUBTOTAL\"]", "totalLabel: \"TOTAL\"")) {
+            String message = errorFor(write(QUERY.replaceFirst("( +)type: query", "$1type: query\n$1" + option)));
+
+            assertTrue(message.contains(option.substring(0, option.indexOf(':')) + "' no es una opción válida"),
+                    message);
+        }
+    }
+
+    @Test
     void readsSeveralTotals() throws IOException {
         assertEquals(List.of(new TotalColumns("CAPITAL", "CAP"), new TotalColumns("INTERES", "INTERES")),
                 reader.read(write(MINIMAL + """

@@ -193,6 +193,75 @@ class MainTest {
         return tempDir.resolve("reports").resolve(REPORT_NAME + ".xlsx");
     }
 
+    private static final String IRREGULAR = """
+            Reporte de cuotas
+
+            DNI,MONTO
+            TOTAL GENERAL,,3 registros,1587.52
+
+            04172893,493.25
+            Subtotal
+            ,
+            31860427,974.27
+            00718294,120.00
+
+            Nota: generado el 05/03/2026, con datos inventados, para QA
+            TOTAL,1587.52
+            """;
+    private static final String IRREGULAR_OPTIONS =
+            "  firstRow: 3\n  skipRows: [\"TOTAL GENERAL\", \"SUBTOTAL\", \"Nota\"]\n  totalLabel: \"TOTAL\"\n";
+
+    @Test
+    @DisplayName("SPEC 76: only the records of an irregular CSV are compared, with their real row")
+    void comparesIrregularCsv() throws IOException {
+        assertEquals(0, compareWithLeftOptions(IRREGULAR, IRREGULAR_OPTIONS), text(err));
+        assertTrue(summary().matches("(?s).*Filas ignoradas +6 +0\\R.*"), summary());
+
+        clearReports();
+        assertEquals(1, compareWithLeftOptions(
+                IRREGULAR.replace("00718294,120.00", "00718294,120.00\n45900817,1.00"), IRREGULAR_OPTIONS));
+        assertEquals("Solo en izquierda,45900817,11,,,", detail().get(1));
+    }
+
+    @Test
+    @DisplayName("SPEC 77: without those options an irregular CSV never matches")
+    void neverMatchesIrregularCsvWithoutOptions() throws IOException {
+        assertEquals(2, compareWithLeftOptions(IRREGULAR, ""));
+        assertEquals(2, compareWithLeftOptions(IRREGULAR, "  firstRow: 3\n"));
+
+        // Here the extra rows have the same number of values as a record.
+        assertEquals(1, compareWithLeftOptions(BASE + "SUBTOTAL,1587.52\n", ""));
+        assertEquals("Solo en izquierda,SUBTOTAL,5,,,", detail().get(1));
+    }
+
+    @Test
+    @DisplayName("SPEC 78: a record with a missing value is still an error when other rows are skipped")
+    void failsWhenRecordOfIrregularCsvIsIncomplete() throws IOException {
+        assertEquals(2, compareWithLeftOptions(IRREGULAR.replace("31860427,974.27", "31860427"), IRREGULAR_OPTIONS));
+
+        assertTrue(text(err).contains("La fila 9 del archivo") && text(err).contains("left.csv"), text(err));
+    }
+
+    @Test
+    void failsWhenCsvTableStartsInAnEmptyRow() throws IOException {
+        assertEquals(2, compareWithLeftOptions(IRREGULAR, "  firstRow: 2\n"));
+        assertEquals(2, compareWithLeftOptions(IRREGULAR, "  firstRow: 90\n"));
+
+        assertTrue(text(err).contains("La fila 2 del archivo") && text(err).contains("La fila 90 del archivo"),
+                text(err));
+    }
+
+    private int compareWithLeftOptions(String left, String options) throws IOException {
+        write("left.csv", left);
+        write("right.csv", BASE);
+        return run(write("config.yml", config().replace("right:\n  path", options + "right:\n  path")).toString());
+    }
+
+    private void clearReports() throws IOException {
+        Files.delete(tempDir.resolve("reports/" + REPORT_NAME + ".csv"));
+        Files.delete(tempDir.resolve("reports/" + REPORT_NAME + ".txt"));
+    }
+
     @Test
     void explainsWhenTotalColumnIsNotCompared() throws IOException {
         String config = config().replaceAll("(?s)compare:.*?totals:", "totals:");
